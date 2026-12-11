@@ -23,6 +23,6 @@ Updated 2026-12-11 ET.
 ## Next
 1. Add BRAVE_SEARCH_API_KEY to the Web Service Environment and save/redeploy.
 2. Test a new 3–5 song list in the Web Service URL and confirm source leads render.
-3. Test a different list, review links, and confirm dynamic map/story output. Later add optional browser-local save/share if requested.
+3. User to add the Brave key and exercise the flow with a new song list. Then continue from any reported UX issues.
 
-- Dynamic map/story update deployed at commit 533283b15cf660fa8fdf1182b4032dbe4f55185c; this commit adds reviewed-link rendering and pair metadata, deployment pending.
+- Dynamic map/story commit a15098fc4c60496a84420671f21f00a6b4c559d4 is live on deploy dep-dce6gp8473hc73brnvdg (2026-12-11 21:18 UTC). A follow-up fixes memory-row alignment and the map-to-source edit action; deployment pending.
