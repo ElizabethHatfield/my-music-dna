@@ -146,6 +146,31 @@ async function handleResearch(request, response) {
   });
 }
 
+function base64url(value) { return Buffer.from(value).toString('base64url'); }
+
+function handleAppleDeveloperToken(request, response) {
+  if (request.method !== 'POST') { sendJson(response, 405, { error: 'Use POST to prepare the Apple Music connection.' }); return; }
+  const allowedOrigin = process.env.APPLE_MUSIC_ORIGIN || 'https://my-music-dna-api.onrender.com';
+  if (request.headers.origin !== allowedOrigin) { sendJson(response, 403, { error: 'Apple Music connection requests must come from the My Music DNA website.' }); return; }
+  const teamId = process.env.APPLE_MUSIC_TEAM_ID;
+  const keyId = process.env.APPLE_MUSIC_KEY_ID;
+  const privateKey = String(process.env.APPLE_MUSIC_PRIVATE_KEY || '').split('\\n').join('\n');
+  if (!teamId || !keyId || !privateKey) {
+    sendJson(response, 503, { error: 'Apple Music is not configured yet. Add APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID, and APPLE_MUSIC_PRIVATE_KEY in the Render Web Service Environment settings.' });
+    return;
+  }
+  try {
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const header = base64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }));
+    const payload = base64url(JSON.stringify({ iss: teamId, iat: issuedAt, exp: issuedAt + 1800, origin: [allowedOrigin] }));
+    const unsignedToken = header + '.' + payload;
+    const signature = require('node:crypto').sign('sha256', Buffer.from(unsignedToken), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+    sendJson(response, 200, { developerToken: unsignedToken + '.' + signature });
+  } catch {
+    sendJson(response, 503, { error: 'The Apple Music signing key could not be used. Check that APPLE_MUSIC_PRIVATE_KEY contains the complete .p8 key.' });
+  }
+}
+
 function serveStatic(request, response) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     sendJson(response, 405, { error: "Method not allowed." });
@@ -180,6 +205,8 @@ const server = http.createServer(function (request, response) {
   const pathname = new URL(request.url, "http://localhost").pathname;
   if (pathname === "/api/health") {
     sendJson(response, 200, { status: "ok" });
+  } else if (pathname === "/api/apple-music/developer-token") {
+    handleAppleDeveloperToken(request, response);
   } else if (pathname === "/api/research") {
     handleResearch(request, response).catch(function () {
       if (!response.headersSent) sendJson(response, 502, { error: "Research request could not be completed." });
