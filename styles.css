@@ -119,3 +119,33 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 .journey-steps small{grid-column:2;margin-top:4px;color:#a9a9a9;font-size:11px;line-height:1.4}
 .workflow-note{margin:0 0 16px;color:#aaa;font-size:12px;line-height:1.5}
 @media(max-width:650px){.journey-steps{grid-template-columns:1fr;gap:7px}.journey-steps>div{padding:11px 13px}}
+
+
+/* Apple Music library picker */
+.song-source-actions{display:flex;align-items:center;justify-content:flex-end;gap:13px;flex-wrap:wrap}
+.apple-connect-button{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:#242628;color:#f4f4f4;font:600 12px 'DM Sans',sans-serif;transition:border-color .16s,background .16s}
+.apple-connect-button:hover{border-color:rgba(255,255,255,.4);background:#303335}
+.apple-connect-button:disabled{opacity:.65;cursor:wait}
+.apple-mark{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fff;color:#141414;font-size:13px;font-weight:700}
+.apple-picker{margin:20px 0;padding:20px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}
+.apple-picker[hidden]{display:none}
+.apple-picker-heading{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
+.apple-picker-heading h3{margin:0 0 5px;color:#f4f4f4;font-size:18px}
+.apple-picker-heading p{margin:0;color:#a9b0aa;font-size:12px;line-height:1.5}
+.apple-picker-close{width:29px;height:29px;border:1px solid rgba(255,255,255,.14);border-radius:50%;background:transparent;color:#ddd;font-size:19px;line-height:1}
+.apple-search-label{display:block;margin:18px 0 7px;color:#d5d9d5;font-size:12px;font-weight:600}
+.apple-library-search{width:100%;padding:11px 13px;border:1px solid #424648;border-radius:9px;background:#17191b;color:#fff;font:inherit;font-size:13px}
+.apple-library-search:focus{outline:2px solid rgba(0,207,109,.4);border-color:#00cf6d}
+.apple-picker-status{min-height:18px;margin:10px 0;color:#aeb7b0;font-size:12px;line-height:1.45}
+.apple-picker-status.is-error{color:#ffcf91}
+.apple-track-list{display:grid;gap:6px;max-height:310px;overflow:auto}
+.apple-track-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:#1c1f20;cursor:pointer}
+.apple-track-row:hover{border-color:rgba(0,207,109,.35)}
+.apple-track-row>input{width:16px;height:16px;accent-color:#00cf6d;flex:none}
+.apple-track-row>span{display:grid;gap:3px;min-width:0}
+.apple-track-row b{color:#f3f3f3;font-size:13px;font-weight:600;line-height:1.35}
+.apple-track-row small{color:#9da59f;font-size:11px}
+.apple-empty{margin:0;padding:13px;color:#aab1ab;font-size:12px}
+.apple-picker-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:14px;color:#aab1ab;font-size:11px}
+.apple-picker-footer .primary-button{padding:11px 16px}
+@media(max-width:650px){.song-source-actions{justify-content:flex-start}.apple-picker{padding:15px}.apple-picker-footer{align-items:stretch;flex-direction:column}.apple-picker-footer .primary-button{width:100%}}
