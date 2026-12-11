@@ -122,7 +122,7 @@ function calculateClusterCount() {
 function renderMap() {
   const songsHtml = currentResearch.songs.map(function (song, index) {
     return '<article class="dynamic-song-node"><span class="node-index">' + String(index + 1).padStart(2, "0")
-      + '</span><div><b>' + escapeHtml(song) + '</b><small>Chosen song</small></div>'
+      + '</span><div><b>' + escapeHtml(song) + '</b><small>' + escapeHtml(currentResearch.memories[index] ? "Your note: " + currentResearch.memories[index] : "Chosen song") + '</small></div>'
       + '<a href="' + escapeHtml("https://www.youtube.com/results?search_query=" + encodeURIComponent(song))
       + '" target="_blank" rel="noopener noreferrer" aria-label="Find ' + escapeHtml(song) + ' on YouTube">▶</a></article>';
   }).join("");
@@ -150,10 +150,21 @@ function renderMap() {
 function renderStory() {
   const connections = currentResearch.connections;
   const clusterCount = calculateClusterCount();
+  const memoryEntries = currentResearch.memories.map(function (memory, index) {
+    return memory ? { song: currentResearch.songs[index], note: memory } : null;
+  }).filter(Boolean);
   let story = '<article class="generated-story"><div class="story-kicker">YOUR SONGS, YOUR STORY</div>';
   if (!connections.length) {
-    story += '<h3>Your songs make a map, even when the search finds no clear bridge.</h3>'
-      + '<p>This search did not surface a source snippet that clearly named both sides of a musical connection. The songs remain together here because you chose them; the app will not invent a musical history between them.</p>';
+    story += '<h3>' + (memoryEntries.length ? 'Your songs are personal landmarks.' : 'Your songs make a map, even when the search finds no clear bridge.') + '</h3>';
+    if (memoryEntries.length) {
+      story += '<p>The notes you added are the thread that ties this set together:</p>';
+      story += memoryEntries.map(function (entry) {
+        return '<p><b>' + escapeHtml(entry.song) + '</b> — ' + escapeHtml(entry.note) + '</p>';
+      }).join("");
+      story += '<p>Together, these are songs tied to your own places, people, and life chapters. Search did not surface a clear documented musical connection between them, so this story follows the personal links you shared instead of inventing a musical lineage.</p>';
+    } else {
+      story += '<p>This search did not surface a source snippet that clearly named both sides of a musical connection. The songs remain together here because you chose them; the app will not invent a musical history between them.</p>';
+    }
   } else {
     story += '<h3>' + currentResearch.songs.length + ' songs, ' + clusterCount
       + ' connected group' + (clusterCount === 1 ? "" : "s") + ' in this search.</h3>'
@@ -166,11 +177,11 @@ function renderStory() {
         + 'Read “' + escapeHtml(connection.source.title) + '” ↗</a></p>';
     }).join("");
   }
-  const memoryNotes = currentResearch.memories.map(function (memory, index) {
-    return memory ? '<p><b>Your note for ' + escapeHtml(currentResearch.songs[index]) + ':</b> “'
-      + escapeHtml(memory) + '”</p>' : "";
-  }).filter(Boolean).join("");
-  if (memoryNotes) story += '<div class="memory-story-notes"><h4>Your personal notes</h4>' + memoryNotes + '</div>';
+  if (connections.length && memoryEntries.length) {
+    story += '<div class="memory-story-notes"><h4>Your notes</h4>' + memoryEntries.map(function (entry) {
+      return '<p><b>' + escapeHtml(entry.song) + ':</b> “' + escapeHtml(entry.note) + '”</p>';
+    }).join("") + '</div>';
+  }
   story += '<small>Automatically generated from public search results and your optional notes. Connection leads are suggestions, not verified conclusions.</small></article>';
   document.getElementById("dynamic-story").innerHTML = story;
 }
