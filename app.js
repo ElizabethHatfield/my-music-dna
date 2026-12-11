@@ -29,10 +29,61 @@ function escapeHtml(value) {
   });
 }
 
+function parseSong(song) {
+  const match = String(song).match(/^(.+?)\s+[—–-]\s+(.+)$/);
+  return { title: match ? match[1].trim() : String(song).trim(), artist: match ? match[2].trim() : "" };
+}
+
+function normalized(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function mentions(text, phrase) {
+  const haystack = " " + normalized(text) + " ";
+  const needle = normalized(phrase);
+  return needle.length > 3 && haystack.includes(" " + needle + " ");
+}
+
+function connectionKind(text) {
+  const value = String(text || "").toLowerCase();
+  if (/influenc|inspired|inspiration|influence/.test(value)) return "Influence or inspiration lead";
+  if (/sampl|interpolat/.test(value)) return "Sampling or interpolation lead";
+  if (/cover version|covered by|cover of|cover song/.test(value)) return "Cover relationship lead";
+  if (/co-wrot|co writ|songwriter|wrote the song|written by/.test(value)) return "Songwriting lead";
+  if (/collaborat|performed together|worked together|recorded together|bandmate|band member/.test(value)) return "Collaborator lead";
+  if (/same label|record label|producer|produced by/.test(value)) return "Shared production lead";
+  return "";
+}
+
+function connectionFor(group) {
+  if (group.type !== "pair") return null;
+  const left = parseSong(currentResearch.songs[group.leftIndex]);
+  const right = parseSong(currentResearch.songs[group.rightIndex]);
+  const leftAnchors = [left.artist, left.title].filter(Boolean);
+  const rightAnchors = [right.artist, right.title].filter(Boolean);
+  const candidates = (group.results || []).map(function (source) {
+    const searchable = [source.title, source.description, source.domain].join(" ");
+    const leftFound = leftAnchors.some(function (anchor) { return mentions(searchable, anchor); });
+    const rightFound = rightAnchors.some(function (anchor) { return mentions(searchable, anchor); });
+    const kind = connectionKind(searchable);
+    if (!leftFound || !rightFound || !kind) return null;
+    return { source: source, kind: kind, note: source.description || source.title, score: 2 + (source.description ? 1 : 0) };
+  }).filter(Boolean);
+  candidates.sort(function (a, b) { return b.score - a.score; });
+  if (!candidates.length) return null;
+  return {
+    leftIndex: group.leftIndex,
+    rightIndex: group.rightIndex,
+    kind: candidates[0].kind,
+    note: candidates[0].note,
+    source: candidates[0].source,
+  };
+}
+
 function renderSourceGroups() {
   if (!currentResearch) return;
   researchGroups.innerHTML = currentResearch.groups.map(function (group, groupIndex) {
-    const cards = (group.results || []).map(function (source, sourceIndex) {
+    const cards = (group.results || []).map(function (source) {
       let href = "";
       try {
         const url = new URL(source.url);
@@ -46,33 +97,10 @@ function renderSourceGroups() {
     }).join("");
     const groupError = group.error ? '<p class="source-error">' + escapeHtml(group.error) + '</p>' : "";
     const empty = !cards && !group.error ? '<p class="empty-sources">No pages surfaced for this search.</p>' : "";
-    const isPair = group.type === "pair" && (group.results || []).length > 0;
-    const approved = isPair && currentResearch.connections.some(function (connection) {
-      return connection.leftIndex === group.leftIndex && connection.rightIndex === group.rightIndex;
-    });
-    const review = isPair
-      ? '<button class="review-pair secondary-button" data-group-index="' + groupIndex + '">'
-        + (approved ? "Edit reviewed connection" : "Review sources and add a connection") + '</button>'
-        + '<form class="connection-review" data-group-index="' + groupIndex + '" hidden>'
-        + '<label>Connection type<select name="kind" required><option value="">Choose a type</option>'
-        + '<option>Documented influence</option><option>Shared songwriter or composer</option>'
-        + '<option>Shared collaborator</option><option>Sampling or interpolation</option>'
-        + '<option>Cover or shared composition</option><option>Musical resemblance</option>'
-        + '<option>Other documented connection</option></select></label>'
-        + '<label>What does the source support?<textarea name="note" maxlength="600" required placeholder="Write a short, specific claim supported by the source."></textarea></label>'
-        + '<fieldset><legend>Which source did you open and review?</legend>'
-        + (group.results || []).map(function (source, sourceIndex) {
-          return '<label class="source-choice"><input type="checkbox" name="source" value="' + sourceIndex + '">'
-            + '<span>' + escapeHtml(source.title || source.url || "Source") + '</span></label>';
-        }).join("")
-        + '</fieldset><label class="review-confirm"><input type="checkbox" name="confirmed" required>'
-        + '<span>I opened the selected source and confirmed it supports my note.</span></label>'
-        + '<button class="primary-button" type="submit">Add reviewed connection to map</button></form>'
-      : "";
     return '<section class="research-group"><div class="research-group-heading"><span>'
       + String(groupIndex + 1).padStart(2, "0") + '</span><div><h3>' + escapeHtml(group.label)
       + '</h3><small>Search: ' + escapeHtml(group.query) + '</small></div></div>'
-      + groupError + '<div class="source-grid">' + cards + empty + '</div>' + review + '</section>';
+      + groupError + '<div class="source-grid">' + cards + empty + '</div></section>';
   }).join("");
 }
 
@@ -100,26 +128,21 @@ function renderMap() {
   }).join("");
   const connectionsHtml = currentResearch.connections.length
     ? currentResearch.connections.map(function (connection) {
-        const group = currentResearch.groups.find(function (item) {
-          return item.type === "pair" && item.leftIndex === connection.leftIndex && item.rightIndex === connection.rightIndex;
-        });
         return '<article class="dynamic-connection"><div class="connection-endpoints"><b>'
           + escapeHtml(currentResearch.songs[connection.leftIndex]) + '</b><span>↔</span><b>'
           + escapeHtml(currentResearch.songs[connection.rightIndex]) + '</b></div><span class="connection-kind">'
           + escapeHtml(connection.kind) + '</span><p>' + escapeHtml(connection.note) + '</p>'
           + '<a class="connection-source" href="' + escapeHtml(connection.source.url)
-          + '" target="_blank" rel="noopener noreferrer">Source: ' + escapeHtml(connection.source.title) + ' ↗</a>'
-          + (group ? '<button class="remove-connection" data-left="' + connection.leftIndex
-             + '" data-right="' + connection.rightIndex + '">Edit this connection in Sources &amp; review</button>' : "")
+          + '" target="_blank" rel="noopener noreferrer">See source: ' + escapeHtml(connection.source.title) + ' ↗</a>'
           + '</article>';
       }).join("")
-    : '<p class="empty-map">No connections have been reviewed yet. Open <b>Sources &amp; review</b> to examine search leads and add supported links.</p>';
+    : '<p class="empty-map">Your songs are on the map. This search did not surface a clear connection lead between them. You can still explore every song below.</p>';
   const clusterCount = calculateClusterCount();
   document.getElementById("dynamic-map").innerHTML =
     '<div class="dynamic-map-summary"><b>' + currentResearch.songs.length + ' songs</b><span>·</span><b>'
-    + currentResearch.connections.length + ' reviewed connections</b><span>·</span><b>'
-    + clusterCount + ' connected group' + (clusterCount === 1 ? "" : "s") + '</b></div>'
-    + '<p class="map-caveat">Groups reflect only links you reviewed. Separate groups mean this research pass has not established a bridge.</p>'
+    + currentResearch.connections.length + ' possible connection leads</b><span>·</span><b>'
+    + clusterCount + ' group' + (clusterCount === 1 ? "" : "s") + '</div>'
+    + '<p class="map-caveat">The map is generated automatically from search-result titles and snippets. Open Sources if you want to explore the pages; no review is required.</p>'
     + '<div class="dynamic-song-grid">' + songsHtml + '</div><div class="dynamic-connection-list">'
     + connectionsHtml + '</div>';
 }
@@ -127,18 +150,20 @@ function renderMap() {
 function renderStory() {
   const connections = currentResearch.connections;
   const clusterCount = calculateClusterCount();
-  let story = '<article class="generated-story"><div class="story-kicker">BUILT FROM YOUR REVIEWED EVIDENCE</div>';
+  let story = '<article class="generated-story"><div class="story-kicker">YOUR SONGS, YOUR STORY</div>';
   if (!connections.length) {
-    story += '<h3>Your map is ready for its first connection.</h3><p>Searches have surfaced source leads, but none have been reviewed and added yet. Open Sources &amp; review to check a page and record what it supports.</p>';
+    story += '<h3>Your songs make a map, even when the search finds no clear bridge.</h3>'
+      + '<p>This search did not surface a source snippet that clearly named both sides of a musical connection. The songs remain together here because you chose them; the app will not invent a musical history between them.</p>';
   } else {
     story += '<h3>' + currentResearch.songs.length + ' songs, ' + clusterCount
-      + ' connected group' + (clusterCount === 1 ? "" : "s") + '.</h3>'
-      + '<p>This story reflects the links you reviewed. Separate groups indicate that this pass has not established a path between them.</p>';
+      + ' connected group' + (clusterCount === 1 ? "" : "s") + ' in this search.</h3>'
+      + '<p>The clearest search leads that surfaced are below. Each link opens the page behind that possible connection.</p>';
     story += connections.map(function (connection) {
-      return '<p><b>' + escapeHtml(currentResearch.songs[connection.leftIndex]) + '</b> connects with <b>'
-        + escapeHtml(currentResearch.songs[connection.rightIndex]) + '</b> through a reviewed '
-        + escapeHtml(connection.kind.toLowerCase()) + ' link. Your evidence note: “'
-        + escapeHtml(connection.note) + '”</p>';
+      return '<p><b>' + escapeHtml(currentResearch.songs[connection.leftIndex]) + '</b> and <b>'
+        + escapeHtml(currentResearch.songs[connection.rightIndex]) + '</b> appeared together in a result about '
+        + escapeHtml(connection.kind.toLowerCase()) + '. ' + escapeHtml(connection.note) + ' '
+        + '<a href="' + escapeHtml(connection.source.url) + '" target="_blank" rel="noopener noreferrer">'
+        + 'Read “' + escapeHtml(connection.source.title) + '” ↗</a></p>';
     }).join("");
   }
   const memoryNotes = currentResearch.memories.map(function (memory, index) {
@@ -146,7 +171,7 @@ function renderStory() {
       + escapeHtml(memory) + '”</p>' : "";
   }).filter(Boolean).join("");
   if (memoryNotes) story += '<div class="memory-story-notes"><h4>Your personal notes</h4>' + memoryNotes + '</div>';
-  story += '<small>Generated from reviewed links and your own notes. The app does not infer personality or claim that unreviewed songs are unrelated.</small></article>';
+  story += '<small>Automatically generated from public search results and your optional notes. Connection leads are suggestions, not verified conclusions.</small></article>';
   document.getElementById("dynamic-story").innerHTML = story;
 }
 
@@ -208,7 +233,7 @@ document.getElementById("build-map").addEventListener("click", async function ()
   demoResult.hidden = true;
   researchResults.hidden = false;
   researchGroups.innerHTML = "";
-  researchStatus.textContent = "Searching public sources for song histories and possible links…";
+  researchStatus.textContent = "Searching public sources and building your map and story…";
   buildButton.disabled = true;
   setResearchView("map");
   renderViews();
@@ -223,68 +248,15 @@ document.getElementById("build-map").addEventListener("click", async function ()
     const data = await response.json().catch(function () { return {}; });
     if (!response.ok) throw new Error(data.error || "Research request failed (" + response.status + ")");
     currentResearch.groups = data.groups || [];
+    currentResearch.connections = currentResearch.groups.map(connectionFor).filter(Boolean);
     renderViews();
-    researchStatus.textContent = "Search complete · " + data.searchCount + " searches · "
-      + data.resultCount + " source leads. Open Sources & review to verify and add connections.";
+    researchStatus.textContent = "Your map and story are ready · " + currentResearch.connections.length
+      + " possible connection leads from " + data.searchCount + " searches. Sources are optional.";
   } catch (error) {
     researchStatus.textContent = error.message || "Research could not be completed.";
   } finally {
     buildButton.disabled = false;
   }
-});
-
-researchGroups.addEventListener("click", function (event) {
-  const reviewButton = event.target.closest(".review-pair");
-  if (!reviewButton) return;
-  const form = researchGroups.querySelector('.connection-review[data-group-index="' + reviewButton.dataset.groupIndex + '"]');
-  if (form) form.hidden = !form.hidden;
-});
-
-document.getElementById("dynamic-map").addEventListener("click", function (event) {
-  const editButton = event.target.closest(".remove-connection");
-  if (!editButton || !currentResearch) return;
-  const leftIndex = Number(editButton.dataset.left);
-  const rightIndex = Number(editButton.dataset.right);
-  const groupIndex = currentResearch.groups.findIndex(function (item) {
-    return item.type === "pair" && item.leftIndex === leftIndex && item.rightIndex === rightIndex;
-  });
-  if (groupIndex >= 0) {
-    setResearchView("sources");
-    const form = researchGroups.querySelector('.connection-review[data-group-index="' + groupIndex + '"]');
-    if (form) form.hidden = false;
-  }
-});
-
-researchGroups.addEventListener("submit", function (event) {
-  const form = event.target.closest(".connection-review");
-  if (!form) return;
-  event.preventDefault();
-  const group = currentResearch.groups[Number(form.dataset.groupIndex)];
-  const formData = new FormData(form);
-  const selected = formData.getAll("source").map(Number);
-  const confirmed = form.querySelector('input[name="confirmed"]').checked;
-  const note = String(formData.get("note") || "").trim();
-  const kind = String(formData.get("kind") || "");
-  if (!selected.length || !confirmed || !note || !kind) {
-    showToast("Review a source, choose a type, and add an evidence note");
-    return;
-  }
-  const source = group.results[selected[0]];
-  const connection = {
-    leftIndex: group.leftIndex,
-    rightIndex: group.rightIndex,
-    kind: kind,
-    note: note,
-    source: source,
-  };
-  const existing = currentResearch.connections.findIndex(function (item) {
-    return item.leftIndex === connection.leftIndex && item.rightIndex === connection.rightIndex;
-  });
-  if (existing >= 0) currentResearch.connections[existing] = connection;
-  else currentResearch.connections.push(connection);
-  renderViews();
-  setResearchView("map");
-  researchStatus.textContent = "Connection added to your map from a source you reviewed.";
 });
 
 document.getElementById("edit-research-songs").addEventListener("click", function () {
