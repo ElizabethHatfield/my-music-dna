@@ -221,6 +221,116 @@ document.querySelectorAll(".research-tab").forEach(function (button) {
   button.addEventListener("click", function () { setResearchView(button.dataset.view); });
 });
 
+let appleMusic = null;
+let appleTracks = [];
+let appleSelected = new Map();
+let appleSearchTimer = null;
+let musicKitScriptPromise = null;
+function appleStatus(message, error) {
+  const status = document.getElementById('apple-picker-status');
+  status.textContent = message || '';
+  status.classList.toggle('is-error', Boolean(error));
+}
+function loadMusicKit() {
+  if (window.MusicKit) return Promise.resolve();
+  if (musicKitScriptPromise) return musicKitScriptPromise;
+  musicKitScriptPromise = new Promise(function (resolve, reject) {
+    const script = document.createElement('script');
+    script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = function () { musicKitScriptPromise = null; reject(new Error('Apple Music sign-in could not load. Try again.')); };
+    document.head.appendChild(script);
+  });
+  return musicKitScriptPromise;
+}
+function appleSongItems(response) {
+  if (Array.isArray(response)) return response;
+  if (response && Array.isArray(response.data)) return response.data;
+  if (response && response.results && response.results.songs && Array.isArray(response.results.songs.data)) return response.results.songs.data;
+  if (response && response.songs && Array.isArray(response.songs.data)) return response.songs.data;
+  return [];
+}
+function appleTrackLabel(track) {
+  const attrs = track.attributes || {};
+  return { title: attrs.name || 'Untitled song', artist: attrs.artistName || 'Unknown artist' };
+}
+function renderAppleTracks() {
+  const list = document.getElementById('apple-track-list');
+  const selected = appleSelected.size;
+  document.getElementById('apple-selected-count').textContent = selected + ' selected · choose 3–5';
+  document.getElementById('use-apple-songs').disabled = selected < 3 || selected > 5;
+  if (!appleTracks.length) { list.innerHTML = '<p class="apple-empty">No songs found. Try another search.</p>'; return; }
+  list.innerHTML = appleTracks.map(function (track) {
+    const details = appleTrackLabel(track);
+    const title = '<b>' + escapeHtml(details.title) + '</b><small>' + escapeHtml(details.artist) + '</small>';
+    return '<label class="apple-track-row"><input type="checkbox" data-apple-track="' + escapeHtml(track.id) + '"' + (appleSelected.has(track.id) ? ' checked' : '') + '><span>' + title + '</span></label>';
+  }).join('');
+}
+async function loadAppleLibrary(query) {
+  if (!appleMusic) return;
+  appleStatus(query ? 'Searching your library…' : 'Loading your library…');
+  try {
+    const response = query
+      ? await appleMusic.api.library.search(query, { types: 'library-songs', limit: 25 })
+      : await appleMusic.api.library.songs({ limit: 50, offset: 0 });
+    appleTracks = appleSongItems(response).filter(function (track) { return track && track.id && track.attributes; });
+    appleStatus(query ? (appleTracks.length ? 'Select up to five songs from these matches.' : 'No matches. Try another title or artist.') : 'Showing up to 50 songs. Search to find other tracks in your library.');
+    renderAppleTracks();
+  } catch (error) { appleStatus('Couldn’t load your library. ' + (error.message || 'Try again.'), true); }
+}
+async function connectAppleMusic() {
+  const button = document.getElementById('connect-apple-music');
+  document.getElementById('apple-picker').hidden = false;
+  button.disabled = true;
+  button.textContent = 'Connecting…';
+  appleStatus('Preparing Apple Music connection…');
+  try {
+    const response = await fetch('/api/apple-music/developer-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(data.error || 'Apple Music connection could not be prepared.');
+    await loadMusicKit();
+    if (!appleMusic) {
+      await window.MusicKit.configure({ developerToken: data.developerToken, app: { name: 'My Music DNA', build: '1.0' } });
+      appleMusic = window.MusicKit.getInstance();
+    }
+    await appleMusic.authorize();
+    button.textContent = 'Apple Music connected';
+    await loadAppleLibrary('');
+  } catch (error) { button.textContent = 'Connect Apple Music'; appleStatus(error.message || 'Apple Music connection failed.', true); }
+  finally { button.disabled = false; }
+}
+document.getElementById('connect-apple-music').addEventListener('click', connectAppleMusic);
+document.getElementById('close-apple-picker').addEventListener('click', function () { document.getElementById('apple-picker').hidden = true; });
+document.getElementById('apple-library-search').addEventListener('input', function (event) {
+  window.clearTimeout(appleSearchTimer);
+  const query = event.target.value.trim();
+  appleSearchTimer = window.setTimeout(function () { loadAppleLibrary(query); }, query ? 350 : 0);
+});
+document.getElementById('apple-track-list').addEventListener('change', function (event) {
+  const input = event.target.closest('[data-apple-track]');
+  if (!input) return;
+  const track = appleTracks.find(function (item) { return String(item.id) === input.dataset.appleTrack; });
+  if (!track) return;
+  if (input.checked && appleSelected.size >= 5) { input.checked = false; showToast('Choose up to five songs'); return; }
+  if (input.checked) appleSelected.set(track.id, track); else appleSelected.delete(track.id);
+  renderAppleTracks();
+});
+document.getElementById('use-apple-songs').addEventListener('click', function () {
+  if (appleSelected.size < 3 || appleSelected.size > 5) return;
+  const selected = Array.from(appleSelected.values());
+  songInputs.forEach(function (input, index) {
+    const track = selected[index];
+    const details = track ? appleTrackLabel(track) : null;
+    input.value = details ? details.title + ' — ' + details.artist : '';
+    memoryInputs[index].value = '';
+  });
+  document.getElementById('apple-picker').hidden = true;
+  appleSelected.clear();
+  renderAppleTracks();
+  showToast(selected.length + ' Apple Music songs added');
+});
+
 document.getElementById("demo-fill").addEventListener("click", function () {
   songInputs.forEach(function (input, index) { input.value = demoSongs[index]; });
   showToast("Demo songs loaded");
