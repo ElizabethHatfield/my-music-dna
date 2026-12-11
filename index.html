@@ -49,7 +49,7 @@
               <div class="eyebrow small-eyebrow">START WITH 3–5 SONGS</div>
               <h2 id="song-entry-title">Pick the songs that tell your story</h2>
             </div>
-            <button id="demo-fill" class="text-button">Load example songs <span>↗</span></button>
+            <div class="song-source-actions"><button id="connect-apple-music" class="apple-connect-button" type="button"><span class="apple-mark" aria-hidden="true">♪</span> Connect Apple Music</button><button id="demo-fill" class="text-button">Load example songs <span>↗</span></button></div>
           </div>
           <div class="song-inputs" id="song-inputs">
             <label class="song-input-row"><span class="input-number">01</span><span class="input-wrap"><input aria-label="Song 1" placeholder="Song title — Artist" /><input class="memory-input" aria-label="Memory for song 1" placeholder="A memory this song holds (optional)" /></span><span class="input-note">YOUR ANCHOR</span></label>
@@ -58,6 +58,17 @@
             <label class="song-input-row"><span class="input-number">04</span><span class="input-wrap"><input aria-label="Song 4" placeholder="Song title — Artist" /><input class="memory-input" aria-label="Memory for song 4" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
             <label class="song-input-row"><span class="input-number">05</span><span class="input-wrap"><input aria-label="Song 5" placeholder="Song title — Artist" /><input class="memory-input" aria-label="Memory for song 5" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
           </div>
+          <section id="apple-picker" class="apple-picker" hidden aria-labelledby="apple-picker-title">
+            <div class="apple-picker-heading">
+              <div><h3 id="apple-picker-title">Choose songs from your library</h3><p>Read-only access. Your Apple Music library won’t be changed.</p></div>
+              <button id="close-apple-picker" class="apple-picker-close" type="button" aria-label="Close Apple Music picker">×</button>
+            </div>
+            <label class="apple-search-label" for="apple-library-search">Search your Apple Music library</label>
+            <input id="apple-library-search" class="apple-library-search" type="search" placeholder="Search song or artist" autocomplete="off" />
+            <p id="apple-picker-status" class="apple-picker-status" role="status" aria-live="polite"></p>
+            <div id="apple-track-list" class="apple-track-list"></div>
+            <div class="apple-picker-footer"><span id="apple-selected-count">0 selected · choose 3–5</span><button id="use-apple-songs" class="primary-button" type="button" disabled>Use selected songs <span>→</span></button></div>
+          </section>
           <div class="journey-steps" aria-label="How your music map is built">
             <div><span>01</span><b>Enter songs</b><small>Choose 3–5 favorites</small></div>
             <div><span>02</span><b>Find musical threads</b><small>Search song histories and links</small></div>
