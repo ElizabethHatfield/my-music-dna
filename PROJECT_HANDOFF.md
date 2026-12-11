@@ -40,3 +40,10 @@ Updated 2026-12-11 ET.
 - Commits: app.js 3302a28ac6ee88746b8493f6b9f6cf37edb218da; index.html cf86a857ed8d62cfd53d83f5324f4c3cebf2dca4.
 - Deployment verified live on Render deploy dep-dce6tpegekts73ch91o0 at 2026-12-11 21:45:43 UTC, source commit 4971e56e2b72e70fedeeaa398c6737866e096d76. Browser confirmed the updated automatic workflow copy on the production Web Service. No live song research request was submitted during implementation.
 - Limitation: Search-result snippet matching is deliberately conservative and can miss legitimate relationships when snippets omit artist/title names or relationship wording. A missed lead remains omitted; results surfaced by search should still be treated as suggestions.
+
+
+## Personal-story fallback — 2026-12-11
+- Review of the submitted example showed the search completed (15 requests) and all five song nodes rendered, but the conservative relation matcher found no pair result naming both songs with an explicit relation cue. This left the map without edges and the story too thin.
+- Updated map nodes to show each optional personal note, and added a story path that uses the user's own notes when no sourced musical connection qualifies. It explicitly says the web search did not establish musical lineage; no connections are invented. When sourced leads do exist, the story still shows those leads and also preserves the personal notes.
+- No user notes are sent to Brave; only song names are submitted by the existing frontend. No additional search provider or search request was added.
+- App update commit: e7cffb90f6989979f13c5895cc899b7220547f3d. Deployment and live verification pending.
