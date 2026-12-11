@@ -69,7 +69,7 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 
 /* Dynamic, evidence-reviewed map */
 .research-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
-.research-tab{border:0;border-radius:999px;background:transparent;color:#bcbcbc;padding:10px 15px;font:600 13px inherit;cursor:pointer}
+.research-tab{border:0;border-radius:999px;background:transparent;color:#bcbcbc;padding:10px 15px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}
 .research-tab.active{background:#242729;color:#fff;box-shadow:inset 0 -2px #00cf6d}
 .dynamic-panel{padding-top:12px}
 .dynamic-map-summary{display:flex;gap:9px;flex-wrap:wrap;align-items:center;color:#ddd;font-size:14px;padding:12px 0}
