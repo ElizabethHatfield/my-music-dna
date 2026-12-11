@@ -38,5 +38,5 @@ Updated 2026-12-11 ET.
 - Sources remain available in a secondary “Sources” tab for optional exploration. UI copy describes generated edges as possible leads, not verified conclusions. Map/story text is assembled deterministically from search results; no ChatGPT, OpenAI, Common Chord engine, or additional AI provider is called.
 - Search limits and provider behavior are unchanged: existing bounded Brave Web Search fan-out remains up to 15 searches per submitted list, with the existing process-local daily pilot limit. No live Brave requests or paid research were used during this change.
 - Commits: app.js 3302a28ac6ee88746b8493f6b9f6cf37edb218da; index.html cf86a857ed8d62cfd53d83f5324f4c3cebf2dca4.
-- Deployment status: awaiting Render auto-deploy and live verification.
+- Deployment verified live on Render deploy dep-dce6tpegekts73ch91o0 at 2026-12-11 21:45:43 UTC, source commit 4971e56e2b72e70fedeeaa398c6737866e096d76. Browser confirmed the updated automatic workflow copy on the production Web Service. No live song research request was submitted during implementation.
 - Limitation: Search-result snippet matching is deliberately conservative and can miss legitimate relationships when snippets omit artist/title names or relationship wording. A missed lead remains omitted; results surfaced by search should still be treated as suggestions.
