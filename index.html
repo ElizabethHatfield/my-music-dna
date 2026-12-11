@@ -60,8 +60,24 @@
           </div>
           <div class="input-footer">
             <span class="privacy-note"><span class="lock-icon">⌑</span> Your memories stay yours. Add only what you want to share.</span>
-            <button id="build-map" class="primary-button">Build my Music DNA <span>→</span></button>
+            <button id="build-map" class="primary-button">Research my songs <span>→</span></button>
           </div>
+        </section>
+
+        <section id="research-results" class="research-results" hidden aria-live="polite">
+          <div class="result-header">
+            <div>
+              <div class="eyebrow small-eyebrow"><span class="eyebrow-dot"></span> SOURCE-FIRST RESEARCH</div>
+              <h2>Research leads for<br /><em>your song list.</em></h2>
+            </div>
+            <button id="edit-research-songs" class="secondary-button">← Edit songs</button>
+          </div>
+          <div class="research-explainer">
+            <b>These are source leads, not confirmed connections.</b>
+            <span>Open the sources and review what they actually support. The site does not infer influence or write a story from search snippets.</span>
+          </div>
+          <p id="research-status" class="research-status" role="status">Preparing searches…</p>
+          <div id="research-groups" class="research-groups"></div>
         </section>
 
         <section id="result" class="result-section" hidden aria-live="polite">
