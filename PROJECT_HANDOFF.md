@@ -11,8 +11,8 @@ Updated 2026-12-11 ET.
 ## App behavior
 - The five-song Map/Story/Listen view remains fixed sample content for the original demo songs.
 - For any other 3–5-song list, the new service runs source-first discovery: one song-history query per song and one possible-link query per pair, up to 15 searches total.
-- Search results render as linked source leads with snippets. They are not verified musical connections; custom-list map/story generation and relationship review are not implemented yet.
-- No ChatGPT API or Common Chord discovery engine is used. No LLM call is made.
+- Search results render as linked source leads with snippets. Users can review a pair result, select a source, describe the supported relationship, and approve that link. The app then renders a dynamic map, evidence-based template story, and YouTube search list for the current input.
+- No ChatGPT API or Common Chord discovery engine is used. No LLM call is made; map and story are derived deterministically from user-reviewed links.
 - Brave calls happen only after a user submits a custom song list. No live Brave call was made during this implementation.
 
 ## Render configuration
@@ -23,4 +23,6 @@ Updated 2026-12-11 ET.
 ## Next
 1. Add BRAVE_SEARCH_API_KEY to the Web Service Environment and save/redeploy.
 2. Test a new 3–5 song list in the Web Service URL and confirm source leads render.
-3. Design reviewed connection cards and then generate the custom list map/story only from approved evidence.
+3. Test a different list, review links, and confirm dynamic map/story output. Later add optional browser-local save/share if requested.
+
+- Dynamic map/story update deployed at commit 533283b15cf660fa8fdf1182b4032dbe4f55185c; this commit adds reviewed-link rendering and pair metadata, deployment pending.
