@@ -30,3 +30,13 @@ Updated 2026-12-11 ET.
 - First-screen clarity update: removed prefilled songs, renamed the optional sample action, and added a visible Enter → Review → Map workflow. This makes it clear that results appear only after research and source approval. Deployment pending.
 
 - Copy refinement: changed the optional sample-list button to “Load example songs” after removing prefilled songs, so the entry screen no longer presents the list as a static demo. Deployment pending.
+
+
+## Automatic map and story flow — 2026-12-11
+- Changed custom song research so the app immediately generates a map, story and listening list after Brave Search completes. No user evidence review, link approval, relationship form or confirmation is required.
+- The browser selects conservative possible-connection leads from pair-search results only when a result snippet/title mentions a name from each song and includes an explicit relationship cue (influence/inspiration, sampling/interpolation, cover, songwriting, collaboration, production). It shows the result snippet and source link beside each lead. Other songs remain visible as song nodes; if no clear lead surfaces, the map/story say so without inventing one.
+- Sources remain available in a secondary “Sources” tab for optional exploration. UI copy describes generated edges as possible leads, not verified conclusions. Map/story text is assembled deterministically from search results; no ChatGPT, OpenAI, Common Chord engine, or additional AI provider is called.
+- Search limits and provider behavior are unchanged: existing bounded Brave Web Search fan-out remains up to 15 searches per submitted list, with the existing process-local daily pilot limit. No live Brave requests or paid research were used during this change.
+- Commits: app.js 3302a28ac6ee88746b8493f6b9f6cf37edb218da; index.html cf86a857ed8d62cfd53d83f5324f4c3cebf2dca4.
+- Deployment status: awaiting Render auto-deploy and live verification.
+- Limitation: Search-result snippet matching is deliberately conservative and can miss legitimate relationships when snippets omit artist/title names or relationship wording. A missed lead remains omitted; results surfaced by search should still be treated as suggestions.
