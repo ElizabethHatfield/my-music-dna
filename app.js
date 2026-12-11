@@ -191,14 +191,17 @@ document.getElementById("demo-fill").addEventListener("click", function () {
 });
 
 document.getElementById("build-map").addEventListener("click", async function () {
-  const songs = songInputs.map(function (input) { return input.value.trim(); }).filter(Boolean);
+  const entries = songInputs.map(function (input, index) {
+    return { song: input.value.trim(), memory: memoryInputs[index].value.trim() };
+  }).filter(function (entry) { return Boolean(entry.song); });
+  const songs = entries.map(function (entry) { return entry.song; });
   if (songs.length < 3 || songs.length > 5) {
     showToast("Enter between three and five songs");
     return;
   }
   currentResearch = {
     songs: songs,
-    memories: songInputs.map(function (_, index) { return memoryInputs[index].value.trim(); }).filter(function (_, index) { return Boolean(songs[index]); }),
+    memories: entries.map(function (entry) { return entry.memory; }),
     groups: [],
     connections: [],
   };
@@ -232,22 +235,23 @@ document.getElementById("build-map").addEventListener("click", async function ()
 
 researchGroups.addEventListener("click", function (event) {
   const reviewButton = event.target.closest(".review-pair");
-  if (reviewButton) {
-    const form = researchGroups.querySelector('.connection-review[data-group-index="' + reviewButton.dataset.groupIndex + '"]');
-    form.hidden = !form.hidden;
-    return;
-  }
-  const removeButton = event.target.closest(".remove-connection");
-  if (removeButton) {
-    const connection = currentResearch.connections.find(function (item) {
-      return item.leftIndex === Number(removeButton.dataset.left) && item.rightIndex === Number(removeButton.dataset.right);
-    });
-    if (connection) {
-      const pairIndex = currentResearch.groups.findIndex(function (item) {
-        return item.type === "pair" && item.leftIndex === connection.leftIndex && item.rightIndex === connection.rightIndex;
-      });
-      if (pairIndex >= 0) setResearchView("sources");
-    }
+  if (!reviewButton) return;
+  const form = researchGroups.querySelector('.connection-review[data-group-index="' + reviewButton.dataset.groupIndex + '"]');
+  if (form) form.hidden = !form.hidden;
+});
+
+document.getElementById("dynamic-map").addEventListener("click", function (event) {
+  const editButton = event.target.closest(".remove-connection");
+  if (!editButton || !currentResearch) return;
+  const leftIndex = Number(editButton.dataset.left);
+  const rightIndex = Number(editButton.dataset.right);
+  const groupIndex = currentResearch.groups.findIndex(function (item) {
+    return item.type === "pair" && item.leftIndex === leftIndex && item.rightIndex === rightIndex;
+  });
+  if (groupIndex >= 0) {
+    setResearchView("sources");
+    const form = researchGroups.querySelector('.connection-review[data-group-index="' + groupIndex + '"]');
+    if (form) form.hidden = false;
   }
 });
 
