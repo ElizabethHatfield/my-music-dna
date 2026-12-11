@@ -1,15 +1,30 @@
-# My Music DNA — Common Chord prototype
+# My Music DNA
 
-A responsive, client-side prototype for the personal musical-story concept. It starts with a five-song demo, shows two evidence-labeled connection clusters, and offers Map, Story, and Listen views.
+A responsive song-story app with a five-song visual demo and a source-first research mode for new song lists.
 
 ## Run locally
 
-Open `index.html` directly in a browser, or serve this folder with any static file server.
+Requires Node.js 20 or later.
+
+    npm start
+
+Then open http://localhost:10000.
 
 ## Render
 
-This is a static site: publish the contents of this directory with an empty build command. A Render static site requires a Git repository connected to the Render account.
+Deploy the repository as a Node web service:
 
-## Prototype boundary
+- Runtime: Node
+- Build command: \`yarn\` or \`npm install\`
+- Start command: \`yarn start\` or \`npm start\`
+- Environment variable: \`BRAVE_SEARCH_API_KEY\` (server-side only)
 
-The map is sample content based on the current five-song chat demo. It is not yet connected to Common Chord's discovery API, and changing the song inputs does not regenerate the research graph. The input screen is useful for testing the product flow; the result view demonstrates the intended output.
+The server serves the webpage and proxies bounded searches to Brave Search. The browser never receives the API key.
+
+## Research behavior
+
+For a new list of 3–5 songs, the app runs up to 15 Brave web searches: one song-history search per song and one query per pair. It displays result titles, URLs, and search snippets as leads to review. It does not use ChatGPT, the Common Chord engine, or an LLM to infer relationships. Search results are not verified musical connections; the reviewer must inspect sources before drawing a map or writing a story.
+
+The existing Map/Story/Listen view remains a fixed demo for the five example songs. New-list mapping and story generation are not implemented yet.
+
+The server also has an in-memory daily search ceiling. Configure a provider-side usage/spending cap before making the public endpoint widely available; the in-memory ceiling resets if the service restarts.
