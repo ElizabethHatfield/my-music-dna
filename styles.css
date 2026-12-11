@@ -44,3 +44,24 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 .site-footer{margin-top:75px;border-top:1px solid var(--line);padding:22px 0 28px;display:flex;justify-content:space-between;align-items:center;color:#717a74;font-size:9px;letter-spacing:.08em}.site-footer span:first-child{font-weight:800;color:#9aa199;letter-spacing:.14em}.site-footer a{text-decoration:none;color:#9ba49b}.site-footer a:hover{color:var(--mint)}
 @media(max-width:900px){.app-shell{padding:0 28px}.intro-grid{grid-template-columns:1fr 270px;gap:22px}.mini-preview{transform:scale(.8);transform-origin:center}.map-canvas{height:500px}.node-title{font-size:9px}.story-sources{grid-template-columns:1fr 1fr}.story-sources .eyebrow{grid-column:1/-1}}
 @media(max-width:650px){.app-shell{padding:0 17px}.topbar{height:63px}.edition{display:none}.intro-grid{padding:52px 0 37px;grid-template-columns:1fr}.mini-preview{height:200px;transform:none;width:100%;max-width:330px;margin:0 auto}.preview-caption{bottom:-1px}h1{font-size:44px;margin:17px 0}.intro-text{font-size:14px}.promise-row{gap:12px;font-size:10px}.input-card{padding:19px 15px;border-radius:15px}.card-heading{align-items:flex-start;flex-direction:column;gap:10px}.card-heading h2{font-size:19px}.song-input-row{grid-template-columns:25px minmax(0,1fr);gap:9px}.input-wrap{grid-template-columns:1fr;gap:1px}.memory-input{padding-top:0!important}.input-note{display:none}.input-footer{align-items:flex-start;flex-direction:column}.primary-button{width:100%}.result-section{padding-top:52px}.result-header{align-items:flex-start;flex-direction:column}.result-header h2{font-size:31px}.result-actions{width:100%}.result-actions button{flex:1}.result-tabs{gap:2px;flex-wrap:wrap}.tab{padding:8px 10px;font-size:10px}.map-stat{width:100%;margin:7px 0 0 9px}.map-frame{overflow-x:auto}.map-topline{min-width:720px}.map-canvas{width:850px;height:530px}.map-footnote{min-width:720px}.insight-card{align-items:flex-start}.insight-tag{display:none}.story-card,.story-sources{padding:20px}.story-card h3{font-size:26px}.story-quote{font-size:19px}.story-sources{grid-template-columns:1fr}.listen-panel-heading{align-items:flex-start;flex-direction:column;padding:19px}.listen-panel-heading h3{font-size:22px}.listen-row{grid-template-columns:22px 37px 1fr 24px;gap:8px;padding:10px 12px}.track-relation{display:none}.track-info b{font-size:10px}.track-info small{font-size:8px}.site-footer{flex-wrap:wrap;gap:10px}.site-footer span:nth-child(2){order:3;width:100%}}
+
+
+/* Source-first research results */
+.research-results{padding-top:64px}
+.research-explainer{display:flex;flex-direction:column;gap:6px;padding:18px 21px;margin:24px 0 18px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035);color:var(--muted,#b7b7b7);font-size:14px;line-height:1.55}
+.research-explainer b{color:#fff}
+.research-status{padding:14px 17px;border-radius:11px;background:rgba(0,204,102,.09);color:#b8f4d2;font-size:14px}
+.research-groups{display:grid;gap:16px;margin-top:18px}
+.research-group{padding:20px;border:1px solid rgba(255,255,255,.1);border-radius:15px;background:#17191b}
+.research-group-heading{display:flex;gap:13px;align-items:flex-start;margin-bottom:16px}
+.research-group-heading>span{color:#00c86b;font-size:12px;font-weight:700;padding-top:3px}
+.research-group-heading h3{margin:0 0 5px;font-size:17px;color:#f5f5f5}
+.research-group-heading small{color:#a8a8a8;line-height:1.5;overflow-wrap:anywhere}
+.source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.source-card{padding:15px;border-radius:11px;background:#202224;min-width:0}
+.source-card>a{color:#f0f0f0;text-decoration:none;font-weight:650;line-height:1.45}
+.source-card>a:hover{text-decoration:underline;color:#68e6a5}
+.source-domain{margin-top:7px;color:#00c86b;font-size:11px;overflow-wrap:anywhere}
+.source-card p,.empty-sources,.source-error{margin:9px 0 0;color:#b6b6b6;font-size:13px;line-height:1.55}
+.source-error{color:#ffcf91}
+@media(max-width:650px){.research-results{padding-top:45px}.research-group{padding:15px}.source-grid{grid-template-columns:1fr}.research-explainer{font-size:13px}}
