@@ -65,3 +65,49 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 .source-card p,.empty-sources,.source-error{margin:9px 0 0;color:#b6b6b6;font-size:13px;line-height:1.55}
 .source-error{color:#ffcf91}
 @media(max-width:650px){.research-results{padding-top:45px}.research-group{padding:15px}.source-grid{grid-template-columns:1fr}.research-explainer{font-size:13px}}
+
+
+/* Dynamic, evidence-reviewed map */
+.research-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+.research-tab{border:0;border-radius:999px;background:transparent;color:#bcbcbc;padding:10px 15px;font:600 13px inherit;cursor:pointer}
+.research-tab.active{background:#242729;color:#fff;box-shadow:inset 0 -2px #00cf6d}
+.dynamic-panel{padding-top:12px}
+.dynamic-map-summary{display:flex;gap:9px;flex-wrap:wrap;align-items:center;color:#ddd;font-size:14px;padding:12px 0}
+.dynamic-map-summary b{color:#fff}
+.map-caveat{margin:0 0 18px;color:#a6a6a6;font-size:13px;line-height:1.5}
+.dynamic-song-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.dynamic-song-node{display:flex;align-items:center;gap:12px;padding:14px;background:#1b1d1f;border:1px solid rgba(255,255,255,.12);border-radius:13px;min-width:0}
+.dynamic-song-node>div{display:grid;gap:4px;min-width:0}
+.dynamic-song-node b{color:#f5f5f5;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.dynamic-song-node small{color:#9f9f9f;font-size:11px}
+.dynamic-song-node>a{margin-left:auto;color:#00cf6d;text-decoration:none;padding:8px}
+.node-index{color:#00cf6d;font-size:12px;font-weight:700}
+.dynamic-connection-list{display:grid;gap:12px;margin-top:18px}
+.dynamic-connection{padding:17px;border:1px solid rgba(0,207,109,.25);border-radius:14px;background:rgba(0,207,109,.055)}
+.connection-endpoints{display:flex;gap:9px;align-items:flex-start;flex-wrap:wrap;color:#f5f5f5}
+.connection-endpoints span{color:#00cf6d}
+.connection-kind{display:inline-block;margin-top:12px;padding:5px 9px;border-radius:999px;background:rgba(0,207,109,.12);color:#80edb2;font-size:11px;font-weight:700}
+.dynamic-connection p{color:#d0d0d0;font-size:14px;line-height:1.55}
+.connection-source{color:#9fe7bb;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.remove-connection{display:block;margin-top:12px;border:0;background:none;color:#aaa;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+.empty-map{padding:20px;border:1px dashed rgba(255,255,255,.2);border-radius:13px;color:#bbb;line-height:1.6}
+.generated-story{padding:22px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:#191b1d}
+.generated-story h3{margin:10px 0;color:#f4f4f4;font:700 25px Manrope,sans-serif}
+.generated-story p{color:#d0d0d0;line-height:1.65}
+.generated-story>small{display:block;margin-top:20px;color:#929292;line-height:1.5}
+.memory-story-notes{margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}
+.memory-story-notes h4{color:#eee;margin:0 0 10px}
+.dynamic-panel .listen-panel-heading{margin-bottom:16px}
+.connection-review{display:grid;gap:12px;margin-top:14px;padding:17px;border:1px solid rgba(0,207,109,.22);border-radius:12px;background:#141617}
+.connection-review[hidden]{display:none}
+.connection-review>label{display:grid;gap:7px;color:#ddd;font-size:13px}
+.connection-review select,.connection-review textarea{width:100%;padding:11px 12px;border:1px solid #414446;border-radius:9px;background:#1d2022;color:#eee;font:inherit}
+.connection-review textarea{min-height:82px;resize:vertical}
+.connection-review fieldset{display:grid;gap:8px;border:1px solid #383b3d;border-radius:9px;padding:12px}
+.connection-review legend{color:#ddd;font-size:12px;padding:0 5px}
+.source-choice,.review-confirm{display:flex!important;grid-template-columns:auto 1fr;align-items:flex-start;gap:9px!important;color:#bdbdbd!important;font-size:12px!important;line-height:1.45}
+.source-choice input,.review-confirm input{margin-top:2px;accent-color:#00cf6d}
+.review-pair{margin-top:14px}
+.review-confirm{padding:4px 0}
+.generated-story .story-kicker{color:#00cf6d}
+@media(max-width:650px){.dynamic-song-grid{grid-template-columns:1fr}.research-tabs{gap:3px}.research-tab{padding:9px 11px;font-size:12px}.generated-story{padding:18px}.generated-story h3{font-size:21px}.dynamic-connection{padding:14px}}
