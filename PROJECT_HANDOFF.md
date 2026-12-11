@@ -26,3 +26,5 @@ Updated 2026-12-11 ET.
 3. User to add the Brave key and exercise the flow with a new song list. Then continue from any reported UX issues.
 
 - Dynamic map/story commit a15098fc4c60496a84420671f21f00a6b4c559d4 is live on deploy dep-dce6gp8473hc73brnvdg (2026-12-11 21:18 UTC). A follow-up fixes memory-row alignment and the map-to-source edit action; deployment pending.
+
+- First-screen clarity update: removed prefilled songs, renamed the optional sample action, and added a visible Enter → Review → Map workflow. This makes it clear that results appear only after research and source approval. Deployment pending.
