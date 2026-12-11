@@ -47,3 +47,14 @@ Updated 2026-12-11 ET.
 - Updated map nodes to show each optional personal note, and added a story path that uses the user's own notes when no sourced musical connection qualifies. It explicitly says the web search did not establish musical lineage; no connections are invented. When sourced leads do exist, the story still shows those leads and also preserves the personal notes.
 - No user notes are sent to Brave; only song names are submitted by the existing frontend. No additional search provider or search request was added.
 - App update commit: e7cffb90f6989979f13c5895cc899b7220547f3d. Deployed live in Render deploy dep-dce70k61egvs73fs3r20, source commit 482e4739be744ddc557dd74ec02eeaf0ee4000bf (2026-12-11 21:51:34 UTC). Browser confirmed production page is serving after deployment. We did not submit another Brave research request; live map/story result generation still needs a user submission.
+
+
+## Apple Music library connection — 2026-12-11
+- Added a “Connect Apple Music” button and an in-page picker for searching the signed-in user's library. Selected 3–5 tracks populate the existing song form; no library changes are made.
+- Uses Apple's hosted MusicKit JS v3 in the browser for user authorization and library calls. My Music DNA does not store Music User Tokens, Apple credentials, or library data server-side. Imported song labels are placed into the current form only.
+- Added a same-origin server endpoint that signs 30-minute ES256 Apple developer tokens with the server-side .p8 key, includes the production website origin claim, and rejects token requests from other origins.
+- Required Render Web Service environment variables: APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID, APPLE_MUSIC_PRIVATE_KEY. Optional APPLE_MUSIC_ORIGIN defaults to https://my-music-dna-api.onrender.com. The .p8 private key must stay in Render and can be pasted as a multiline value or with escaped newlines.
+- The Render service currently has only BRAVE_SEARCH_API_KEY configured, so the button will display the missing-configuration instructions until Apple Music credentials are added. Create a MusicKit Media ID/private key in the Apple Developer account; the site owner must provide these values directly to Render.
+- Apple documentation: MusicKit JS library access and user authorization are documented in Apple's MusicKit on the Web sample and Apple Music API authentication guides. Apple requires a signed ES256 developer token; the implementation uses an origin claim and short expiry.
+- Commits: index.html 0ce43cf2b638014eadc7ae28f0522e2f95cbcf25; app.js 9e33bfa904de303b9d207231a819cec3124973d4; server.js 003a68db6f1ff761c204921a083695d454b70396; styles.css fb5514e74e1596bd9a119ac57414d6261d9361c4.
+- No Apple sign-in or library access was attempted because the Apple Developer credentials have not been configured.
