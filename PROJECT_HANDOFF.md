@@ -23,4 +23,15 @@ Updated 2026-12-11 ET.
 ## Next
 1. Gather user feedback on the map/story/listen flow.
 2. Decide whether to place the service in a separate named Render project instead of the existing `My project` environment.
-3. Separately scope a server-side Common Chord integration before adding live research; keep provider credentials out of browser code.
+3. Connect reviewed source leads into the map and story only after link review; preserve the no-ChatGPT/no-Common-Chord direction.
+
+
+## 2026-12-11 checkpoint — Node source-search service
+
+- User created a Render Web Service from this repository. Initial deploy failed because Render used Docker (no Dockerfile); runtime was changed to Node. Current logs then failed at \`yarn start\` because the repo had no \`package.json\`.
+- Added a minimal Node HTTP server and package manifest. The server serves the existing frontend and provides a same-origin \`POST /api/research\` route that calls Brave Web Search using \`BRAVE_SEARCH_API_KEY\` from the server environment.
+- New-list workflow accepts 3–5 song strings, runs at most 15 web searches per request (one per song and one per song pair), and returns source titles, URLs, domains, and snippets. No model or Common Chord API is called; no provider call happens until the user submits a list.
+- Frontend shows search results as unverified source leads. It explicitly warns that search snippets do not establish influence or other musical relationships. The existing Map/Story/Listen view remains sample content for the demo list; custom-list map/story generation is not complete.
+- Add \`BRAVE_SEARCH_API_KEY\` to the new Node Web Service's Environment settings, never to the Static Site or browser bundle. Build command \`yarn\`; start command \`yarn start\`. The original Static Site remains unchanged and can serve as fallback.
+- Safety/limits: one request has at most 15 searches; a process-local daily ceiling is 30 searches, which resets on restart and is not a billing guarantee. Set a Brave-side usage/spending limit before public use. No live Brave call or paid research was run during implementation.
+- Deployment status after this commit: pending Render deploy; confirm deploy and user-provided UI flow. No tests run in accordance with current task instructions.
