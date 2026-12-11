@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111315" />
+    <meta name="description" content="A personal map of the songs that matter to you, and the musical stories connecting them." />
+    <title>My Music DNA · Common Chord</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Common Chord home">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>COMMON CHORD</span>
+        </a>
+        <div class="topbar-right">
+          <span class="edition">A PERSONAL MUSIC MAP</span>
+          <button class="avatar" aria-label="Profile">E</button>
+        </div>
+      </header>
+
+      <main id="top">
+        <section id="setup" class="intro-grid">
+          <div class="intro-copy">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR SONGS, YOUR STORY</div>
+            <h1>What connects<br /><em>the songs that are you?</em></h1>
+            <p class="intro-text">Choose a few songs that feel like chapters of your life. We’ll trace the musical threads between them and turn the discoveries into a map you can listen to and share.</p>
+            <div class="promise-row">
+              <span><i class="check-icon">✓</i> You choose the songs</span>
+              <span><i class="check-icon">✓</i> Sources behind each link</span>
+            </div>
+          </div>
+          <aside class="mini-preview" aria-label="Music map preview">
+            <div class="preview-orbit orbit-one"></div><div class="preview-orbit orbit-two"></div>
+            <div class="preview-center"><span class="spark">✳</span><span>YOUR<br />MUSIC DNA</span></div>
+            <div class="preview-node node-a">♫</div><div class="preview-node node-b">♫</div><div class="preview-node node-c">♫</div><div class="preview-node node-d">♫</div>
+            <div class="preview-caption">A map made from your<br />favorite songs</div>
+          </aside>
+        </section>
+
+        <section class="input-card" aria-labelledby="song-entry-title">
+          <div class="card-heading">
+            <div>
+              <div class="eyebrow small-eyebrow">START WITH 3–5 SONGS</div>
+              <h2 id="song-entry-title">Pick the songs that tell your story</h2>
+            </div>
+            <button id="demo-fill" class="text-button">Load my demo songs <span>↗</span></button>
+          </div>
+          <div class="song-inputs" id="song-inputs">
+            <label class="song-input-row"><span class="input-number">01</span><span class="input-wrap"><input aria-label="Song 1" placeholder="Song title — Artist" value="With or Without You — U2" /><input class="memory-input" aria-label="Memory for song 1" placeholder="A memory this song holds (optional)" /></span><span class="input-note">YOUR ANCHOR</span></label>
+            <label class="song-input-row"><span class="input-number">02</span><span class="input-wrap"><input aria-label="Song 2" placeholder="Song title — Artist" value="Soulshine — The Allman Brothers Band" /><input class="memory-input" aria-label="Memory for song 2" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
+            <label class="song-input-row"><span class="input-number">03</span><span class="input-wrap"><input aria-label="Song 3" placeholder="Song title — Artist" value="Lie in Our Graves — Dave Matthews Band" /><input class="memory-input" aria-label="Memory for song 3" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
+            <label class="song-input-row"><span class="input-number">04</span><span class="input-wrap"><input aria-label="Song 4" placeholder="Song title — Artist" value="The Dark of the Matinée — Franz Ferdinand" /><input class="memory-input" aria-label="Memory for song 4" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
+            <label class="song-input-row"><span class="input-number">05</span><span class="input-wrap"><input aria-label="Song 5" placeholder="Song title — Artist" value="Fake Empire — The National" /><input class="memory-input" aria-label="Memory for song 5" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
+          </div>
+          <div class="input-footer">
+            <span class="privacy-note"><span class="lock-icon">⌑</span> Your memories stay yours. Add only what you want to share.</span>
+            <button id="build-map" class="primary-button">Build my Music DNA <span>→</span></button>
+          </div>
+        </section>
+
+        <section id="result" class="result-section" hidden aria-live="polite">
+          <div class="result-header">
+            <div>
+              <div class="eyebrow small-eyebrow"><span class="eyebrow-dot"></span> YOUR MUSIC DNA</div>
+              <h2>A few unexpected threads.<br /><em>All unmistakably yours.</em></h2>
+            </div>
+            <div class="result-actions"><button id="edit-songs" class="secondary-button">← Edit songs</button><button id="share-map" class="secondary-button">Share map <span>↗</span></button></div>
+          </div>
+
+          <div class="result-tabs" role="tablist" aria-label="Music DNA views">
+            <button class="tab active" data-tab="map" role="tab" aria-selected="true">The map</button>
+            <button class="tab" data-tab="story" role="tab" aria-selected="false">Your story</button>
+            <button class="tab" data-tab="listen" role="tab" aria-selected="false">Listen through</button>
+            <span class="map-stat"><span>5</span> chosen songs <b>·</b> <span>2</span> musical worlds</span>
+          </div>
+
+          <div id="panel-map" class="tab-panel active">
+            <div class="map-frame">
+              <div class="map-topline"><span>YOUR MUSICAL CONSTELLATION</span><span class="map-legend"><i class="legend-solid"></i> Documented link <i class="legend-dash"></i> Sonic resemblance</span></div>
+              <div class="map-canvas" id="map-canvas">
+                <svg class="map-lines" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="line-bowie" d="M265 118 C330 74, 390 80, 450 110" />
+                  <path class="line-bowie" d="M265 118 C338 178, 405 198, 480 205" />
+                  <path class="line-formative" d="M450 110 C505 145, 550 182, 585 222" />
+                  <path class="line-walker" d="M735 95 C690 122, 646 150, 612 185" />
+                  <path class="line-sonic" d="M612 230 C685 280, 740 302, 815 305" />
+                  <path class="line-haynes" d="M260 405 C348 376, 420 372, 505 397" />
+                  <path class="line-haynes" d="M505 397 C575 414, 630 426, 710 421" />
+                  <path class="line-song" d="M710 421 C789 436, 836 440, 902 418" />
+                </svg>
+
+                <div class="map-cluster-label label-north">THE BOWIE / U2 / INDIE THREAD <span>ARTIST INFLUENCE + SONIC ECHO</span></div>
+                <div class="map-node influence-node bowie" data-song="David Bowie"><div class="node-art art-bowie">B</div><div class="node-title">David Bowie</div><div class="node-meta">A formative influence</div></div>
+                <div class="map-node song-node u2-song" data-song="With or Without You"><div class="node-art art-u2">U2</div><div class="node-title">With or Without You</div><div class="node-meta">U2 · 1987</div><a href="https://www.youtube.com/watch?v=ujNeHIo7oTE" target="_blank" rel="noreferrer" class="listen-mini">▶ Listen</a></div>
+                <div class="map-node influence-node walker" data-song="Scott Walker / Walker Brothers"><div class="node-art art-walker">SW</div><div class="node-title">Scott Walker</div><div class="node-meta">Reported song inspiration</div></div>
+                <div class="map-node influence-node kapranos" data-song="Alex Kapranos"><div class="node-art art-franz">FF</div><div class="node-title">Franz Ferdinand</div><div class="node-meta">Bowie shaped Kapranos</div></div>
+                <div class="map-node song-node matinee" data-song="The Dark of the Matinée"><div class="node-art art-franz">FF</div><div class="node-title">The Dark of the Matinée</div><div class="node-meta">Franz Ferdinand · 2004</div><a href="https://www.youtube.com/watch?v=0GVYDUAqjZQ" target="_blank" rel="noreferrer" class="listen-mini">▶ Listen</a></div>
+                <div class="map-node influence-node matt" data-song="Matt Berninger"><div class="node-art art-national">TN</div><div class="node-title">Matt Berninger</div><div class="node-meta">U2 in his formative listening</div></div>
+                <div class="map-node song-node fake-empire" data-song="Fake Empire"><div class="node-art art-national">TN</div><div class="node-title">Fake Empire</div><div class="node-meta">The National · 2007</div><a href="https://www.youtube.com/watch?v=YKYvAJBsoqY" target="_blank" rel="noreferrer" class="listen-mini">▶ Listen</a></div>
+                <div class="sonic-callout"><span class="callout-icon">≈</span><div><b>A listener heard a U2-like swell</b><small>Berninger described the shifting rhythm and brass fanfare.</small></div></div>
+
+                <div class="map-cluster-label label-south">THE WARREN HAYNES / JAM-BAND THREAD <span>SONGWRITER + SHARED COLLABORATOR</span></div>
+                <div class="map-node song-node soulshine" data-song="Soulshine"><div class="node-art art-allman">AB</div><div class="node-title">Soulshine</div><div class="node-meta">Allman Brothers Band · 1994</div><a href="https://www.youtube.com/watch?v=CecdQehjJUg" target="_blank" rel="noreferrer" class="listen-mini">▶ Listen</a></div>
+                <div class="map-node influence-node warren" data-song="Warren Haynes"><div class="node-art art-warren">WH</div><div class="node-title">Warren Haynes</div><div class="node-meta">Wrote “Soulshine” · DMB collaborator</div></div>
+                <div class="map-node song-node graves" data-song="Lie in Our Graves"><div class="node-art art-dmb">DMB</div><div class="node-title">Lie in Our Graves</div><div class="node-meta">Dave Matthews Band · 1996</div><a href="https://www.youtube.com/watch?v=b4nVxkJgbTs" target="_blank" rel="noreferrer" class="listen-mini">▶ Listen</a></div>
+                <div class="map-footer-note">No documented bridge between these two clusters surfaced in this pass.</div>
+              </div>
+              <div class="map-footnote"><span>ⓘ</span> A dotted line marks a listener’s sonic comparison, not a claimed influence. Tap any song to open a listening link.</div>
+            </div>
+            <aside class="insight-card"><div class="insight-icon">✳</div><div><div class="eyebrow small-eyebrow">YOUR LISTENER PROFILE</div><p>You seem drawn to songs that pair emotional weight with lift: yearning, reflection, and a little theatricality, often building toward an expansive release.</p></div><span class="insight-tag">A playful read</span></aside>
+          </div>
+
+          <div id="panel-story" class="tab-panel" hidden>
+            <div class="story-card">
+              <div class="story-kicker">A NOTE ABOUT YOUR MUSIC</div>
+              <h3>Reflective, with room for a big finish.</h3>
+              <p>Your picks move between yearning, resilience, introspection, and wit. They share a taste for songs that build: a slow emotional swell, an open-ended jam, a dramatic brass lift, or a sharp melodic turn.</p>
+              <div class="story-quote">“Thoughtful, but not gloomy; sentimental, with an independent streak.”</div>
+              <p class="story-caveat">A playful interpretation of these five songs—not a personality test. Your own memories may tell a different story.</p>
+            </div>
+            <div class="story-sources"><span class="eyebrow small-eyebrow">THE THREADS BEHIND THE MAP</span><p><b>Bowie → U2 and Franz Ferdinand:</b> Bowie was a formative influence on U2 and a major influence on Alex Kapranos.</p><p><b>Scott Walker → “With or Without You”:</b> U2 identifies the Walker Brothers and Scott Walker as reported inspirations for the song.</p><p><b>Warren Haynes → “Soulshine” → Dave Matthews Band:</b> Haynes wrote “Soulshine” and has a long history of performing with DMB. This does not mean he played on “Lie in Our Graves.”</p></div>
+          </div>
+
+          <div id="panel-listen" class="tab-panel" hidden>
+            <div class="listen-panel-heading"><div><div class="eyebrow small-eyebrow">YOUR STARTING MIX</div><h3>Five songs. Two musical worlds.</h3><p>Play your anchors, then follow a documented thread out to its influences and collaborators.</p></div><button id="open-first" class="primary-button">Play first song <span>↗</span></button></div>
+            <div class="listen-list">
+              <a class="listen-row" href="https://www.youtube.com/watch?v=ujNeHIo7oTE" target="_blank" rel="noreferrer"><span class="track-no">01</span><span class="track-art art-u2">U2</span><span class="track-info"><b>With or Without You</b><small>U2 · 1987</small></span><span class="track-relation">reported influence: Scott Walker</span><span class="play-circle">▶</span></a>
+              <a class="listen-row" href="https://www.youtube.com/watch?v=CecdQehjJUg" target="_blank" rel="noreferrer"><span class="track-no">02</span><span class="track-art art-allman">AB</span><span class="track-info"><b>Soulshine</b><small>The Allman Brothers Band · 1994</small></span><span class="track-relation">written by Warren Haynes</span><span class="play-circle">▶</span></a>
+              <a class="listen-row" href="https://www.youtube.com/watch?v=b4nVxkJgbTs" target="_blank" rel="noreferrer"><span class="track-no">03</span><span class="track-art art-dmb">DMB</span><span class="track-info"><b>Lie in Our Graves</b><small>Dave Matthews Band · 1996</small></span><span class="track-relation">shared collaborator: Warren Haynes</span><span class="play-circle">▶</span></a>
+              <a class="listen-row" href="https://www.youtube.com/watch?v=0GVYDUAqjZQ" target="_blank" rel="noreferrer"><span class="track-no">04</span><span class="track-art art-franz">FF</span><span class="track-info"><b>The Dark of the Matinée</b><small>Franz Ferdinand · 2004</small></span><span class="track-relation">Bowie influenced Alex Kapranos</span><span class="play-circle">▶</span></a>
+              <a class="listen-row" href="https://www.youtube.com/watch?v=YKYvAJBsoqY" target="_blank" rel="noreferrer"><span class="track-no">05</span><span class="track-art art-national">TN</span><span class="track-info"><b>Fake Empire</b><small>The National · 2007</small></span><span class="track-relation">sonic resemblance to U2 noted</span><span class="play-circle">▶</span></a>
+            </div>
+          </div>
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        </section>
+      </main>
+
+      <footer class="site-footer"><span>COMMON CHORD</span><span>Music is full of hidden threads. This is yours to follow.</span><a href="#top">BACK TO TOP ↑</a></footer>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
