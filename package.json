@@ -1,0 +1,8 @@
+{
+  "name": "my-music-dna",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Source-first music relationship research prototype",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" }
+}
