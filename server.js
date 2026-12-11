@@ -40,14 +40,14 @@ function buildQueries(songs) {
   const queries = [];
   for (const song of songs) {
     const terms = ['"' + song.title + '"', song.artist, "songwriter influence inspiration interview"].filter(Boolean).join(" ");
-    queries.push({ label: "Song history: " + song.input, query: terms });
+    queries.push({ type: "song", songIndex: queries.length, label: "Song history: " + song.input, query: terms });
   }
   for (let left = 0; left < songs.length; left += 1) {
     for (let right = left + 1; right < songs.length; right += 1) {
       const a = songs[left];
       const b = songs[right];
       const terms = ['"' + a.title + '"', a.artist, '"' + b.title + '"', b.artist, "connection influence collaboration"].filter(Boolean).join(" ");
-      queries.push({ label: "Possible link: " + a.input + " ↔ " + b.input, query: terms });
+      queries.push({ type: "pair", leftIndex: left, rightIndex: right, label: "Possible link: " + a.input + " ↔ " + b.input, query: terms });
     }
   }
   return queries.slice(0, MAX_SEARCHES_PER_REQUEST);
