@@ -25,6 +25,6 @@ The server serves the webpage and proxies bounded searches to Brave Search. The 
 
 For a new list of 3–5 songs, the app runs up to 15 Brave web searches: one song-history search per song and one query per pair. It displays result titles, URLs, and search snippets as leads to review. It does not use ChatGPT, the Common Chord engine, or an LLM to infer relationships. Search results are not verified musical connections; the reviewer must inspect sources before drawing a map or writing a story.
 
-The existing Map/Story/Listen view remains a fixed demo for the five example songs. New-list mapping and story generation are not implemented yet.
+New lists produce a dynamic map and story from only the connections the user reviews and approves. The story uses deterministic templates and the user's own optional memory notes; it does not infer personality or claim that unreviewed songs are unrelated. The five demo songs remain a convenient sample list, not a fixed output.
 
 The server also has an in-memory daily search ceiling. Configure a provider-side usage/spending cap before making the public endpoint widely available; the in-memory ceiling resets if the service restarts.
