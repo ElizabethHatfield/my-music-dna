@@ -49,8 +49,9 @@
               <div class="eyebrow small-eyebrow">START WITH 3–5 SONGS</div>
               <h2 id="song-entry-title">Pick the songs that tell your story</h2>
             </div>
-            <div class="song-source-actions"><button id="connect-apple-music" class="apple-connect-button" type="button"><span class="apple-mark" aria-hidden="true">♪</span> Connect Apple Music</button><button id="demo-fill" class="text-button">Load example songs <span>↗</span></button></div>
+            <div class="song-source-actions"><button id="connect-apple-music" class="apple-connect-button" type="button"><span class="apple-mark" aria-hidden="true">♪</span> Connect Apple Music</button><button id="import-playlist" class="apple-connect-button playlist-import-button" type="button">Import playlist export</button><input id="playlist-file-input" type="file" accept=".txt,.xml,text/plain,application/xml" hidden /><button id="demo-fill" class="text-button">Load example songs <span>↗</span></button></div>
           </div>
+<p class="playlist-import-hint">Have an Apple Music playlist export? Import a .txt or .xml file to build a map of the full list.</p>
           <div class="song-inputs" id="song-inputs">
             <label class="song-input-row"><span class="input-number">01</span><span class="input-wrap"><input aria-label="Song 1" placeholder="Song title — Artist" /><input class="memory-input" aria-label="Memory for song 1" placeholder="A memory this song holds (optional)" /></span><span class="input-note">YOUR ANCHOR</span></label>
             <label class="song-input-row"><span class="input-number">02</span><span class="input-wrap"><input aria-label="Song 2" placeholder="Song title — Artist" /><input class="memory-input" aria-label="Memory for song 2" placeholder="A memory this song holds (optional)" /></span><span class="input-note"></span></label>
@@ -79,6 +80,23 @@
             <span class="privacy-note"><span class="lock-icon">⌑</span> Your memories stay yours. Add only what you want to share.</span>
             <button id="build-map" class="primary-button">Research my songs <span>→</span></button>
           </div>
+        </section>
+
+        <section id="playlist-results" class="research-results playlist-results" hidden aria-live="polite">
+          <div class="result-header">
+            <div><div class="eyebrow small-eyebrow"><span class="eyebrow-dot"></span> PLAYLIST MAP</div><h2 id="playlist-map-title">Your playlist,<br /><em>mapped by sound and era.</em></h2></div>
+            <button id="edit-playlist" class="secondary-button" type="button">← Edit playlist</button>
+          </div>
+          <div class="research-explainer"><b>This map uses the metadata in your export.</b><span>It groups tracks by genre, era, and repeated artists. It does not treat those groupings as proof of influence. Your file stays in this browser; no 70-song web-search batch is sent.</span></div>
+          <div class="research-tabs" role="tablist" aria-label="Playlist map views">
+            <button class="research-tab playlist-tab active" data-playlist-view="map" role="tab" aria-selected="true">Map</button>
+            <button class="research-tab playlist-tab" data-playlist-view="story" role="tab" aria-selected="false">Story</button>
+            <button class="research-tab playlist-tab" data-playlist-view="songs" role="tab" aria-selected="false">Songs</button>
+          </div>
+          <p id="playlist-status" class="research-status" role="status"></p>
+          <div id="playlist-map" class="dynamic-panel playlist-panel"></div>
+          <div id="playlist-story" class="dynamic-panel playlist-panel" hidden></div>
+          <div id="playlist-songs" class="dynamic-panel playlist-panel" hidden></div>
         </section>
 
         <section id="research-results" class="research-results" hidden aria-live="polite">
