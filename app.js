@@ -564,24 +564,23 @@ function renderPlaylistConnections() {
   const songs = importedPlaylist.songs;
   const edges = importedPlaylist.sourcedConnections;
   const graph = playlistConnectionComponents(songs, edges);
-  const influenceCount = edges.length;
-  const connectedCount = songs.length - graph.isolated.length;
+  const influenceCount = importedPlaylist.sourceClaimCount || 0;
   const searchButton = document.getElementById("research-playlist-connections");
-  const nextCount = Math.min(15, importedPlaylist.researchOrder.length - importedPlaylist.researchOffset);
-  searchButton.disabled = importedPlaylist.isResearching || nextCount <= 0;
+  searchButton.disabled = importedPlaylist.isResearching || Boolean(importedPlaylist.researchComplete);
   searchButton.textContent = importedPlaylist.isResearching
-    ? "Searching this batch…"
-    : importedPlaylist.researchOffset === 0
-      ? "Find influence connections"
-      : nextCount > 0 ? "Search next " + nextCount + " songs" : "Influence search complete";
-  const checked = importedPlaylist.researchedCount || 0;
+    ? "Checking structured sources…"
+    : importedPlaylist.researchComplete
+      ? "Structured search complete"
+      : "Check Wikidata + MusicBrainz";
+  const artistCount = importedPlaylist.uniqueArtistCount || new Set(songs.map(function (song) { return normalized(song.artist); }).filter(Boolean)).size;
+  const matchedCount = importedPlaylist.matchedArtistCount || 0;
   document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
-    ? "Searching up to " + nextCount + " songs for documented influence and inspiration…"
+    ? "Matching " + artistCount + " unique artist names in MusicBrainz, then checking cited Wikidata influence claims. No Brave searches will be used."
     : importedPlaylist.lastSearchError
       ? importedPlaylist.lastSearchError
-      : checked
-        ? "Searched " + checked + " of " + songs.length + " songs · " + influenceCount + " sourced influence links · " + graph.isolated.length + " songs have no sourced influence link yet."
-        : "No influence search has run yet · " + songs.length + " songs await sourced influence evidence.";
+      : importedPlaylist.researchComplete
+        ? "Checked " + matchedCount + " of " + artistCount + " unique artists · " + influenceCount + " cited artist-influence links · 0 Brave searches."
+        : "No structured influence lookup has run yet · " + songs.length + " songs ready.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
@@ -590,16 +589,22 @@ function renderPlaylistConnections() {
       const from = songs[fromIndex];
       const to = songs[toIndex];
       const marker = edge.directionKnown ? "→" : "↔";
-      const directionLabel = edge.directionKnown ? "Influence" : "Direction unclear";
+      const directionLabel = edge.directionKnown ? "Artist influence" : "Direction unclear";
       const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(from.title) + '</b><small>' + escapeHtml(from.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(marker + " " + directionLabel) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(to.title) + '</b><small>' + escapeHtml(to.artist) + '</small></span></div>';
-      const evidence = '<p class="playlist-edge-note">' + escapeHtml(edge.note) + '</p><a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Evidence: ' + escapeHtml(edge.source.title) + ' ↗</a><small class="playlist-edge-domain">' + escapeHtml(edge.source.domain) + '</small>';
+      const artistNote = edge.influencerArtist && edge.subjectArtist
+        ? '<p class="playlist-edge-note"><b>' + escapeHtml(edge.influencerArtist) + '</b> is listed as influencing <b>' + escapeHtml(edge.subjectArtist) + '</b>. This is an artist-level connection; the songs shown represent those artists.</p>'
+        : '<p class="playlist-edge-note">' + escapeHtml(edge.note || "") + '</p>';
+      const sourceLinks = '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Cited source: ' + escapeHtml(edge.source.title) + ' ↗</a>'
+        + (edge.source.wikidataURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.wikidataURL) + '" target="_blank" rel="noopener noreferrer">Wikidata claim ↗</a>' : "")
+        + (edge.source.influencerMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.influencerMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">MusicBrainz artist records ↗</a>' : "");
+      const evidence = artistNote + sourceLinks + '<small class="playlist-edge-domain">' + escapeHtml(edge.source.domain || "") + '</small>';
       return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
     }).join("");
-    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">INFLUENCE PATH ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
+    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">ARTIST INFLUENCE PATH ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
   }).join("");
   const isolatedHtml = graph.isolated.length
-    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs with no sourced influence link yet</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
-    : '<p class="playlist-all-connected">Every imported song currently appears in a sourced influence path.</p>';
+    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs without a cited artist-influence link</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
+    : '<p class="playlist-all-connected">Every imported song currently appears in a cited artist-influence path.</p>';
   const metadataEdges = importedPlaylist.metadataConnections.map(function (edge) {
     return '<li><b>' + escapeHtml(songs[edge.leftIndex].title) + '</b> ↔ <b>' + escapeHtml(songs[edge.rightIndex].title) + '</b><small>' + escapeHtml(edge.kind) + ': ' + escapeHtml(edge.value) + ' · ' + escapeHtml(importedPlaylist.fileName) + '</small></li>';
   }).join("");
@@ -607,38 +612,90 @@ function renderPlaylistConnections() {
     ? '<details class="playlist-metadata-context"><summary>Shared metadata context · ' + importedPlaylist.metadataConnections.length + ' pairs (not influence evidence)</summary><ul>' + metadataEdges + '</ul></details>'
     : "";
   document.getElementById("playlist-connection-map").innerHTML =
-    (componentHtml || '<div class="playlist-no-connections"><b>No sourced influence links yet.</b><p>The imported file can show shared artists, composers, producers, and albums, but those overlaps do not establish influence. Search for documented influence or inspiration to add a link.</p></div>')
-    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Source names both tracks and an influence relation</span><span>Arrow shown only when direction is clear in the result</span></div>'
+    (componentHtml || '<div class="playlist-no-connections"><b>No cited artist-influence links found yet.</b><p>MusicBrainz helps match artist identities; Wikidata supplies influence claims when they have a cited source. Artist-level influence does not prove that one specific recording influenced another. No Brave search is run in this step.</p></div>')
+    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Cited artist-level influence claim</span><span>Song nodes represent tracks by the connected artists.</span></div>'
+    + (importedPlaylist.researchComplete && !influenceCount ? '<p class="playlist-method-note">No cited Wikidata influence claim connected matched artists in this playlist. This does not prove that no influence exists; uncatalogued and track-specific links may be missed.</p>' : "")
     + isolatedHtml + metadataContext;
 }
 
-async function researchNextPlaylistBatch() {
-  if (!importedPlaylist || importedPlaylist.isResearching) return;
-  const start = importedPlaylist.researchOffset;
-  const indices = importedPlaylist.researchOrder.slice(start, start + 15);
-  if (!indices.length) return;
-  const batch = indices.map(function (index) {
-    const song = importedPlaylist.songs[index];
-    return { title: song.title, artist: song.artist, index: index };
+function playlistStructuredConnections(data, songs) {
+  const indicesByMBID = new Map();
+  (data.resolvedArtists || []).forEach(function (artist) {
+    if (artist.status !== "matched" || !artist.id) return;
+    const nameKey = normalized(artist.inputName);
+    const indices = songs.map(function (song, index) { return normalized(song.artist) === nameKey ? index : -1; }).filter(function (index) { return index >= 0; });
+    if (!indices.length) return;
+    const stored = indicesByMBID.get(artist.id) || [];
+    indicesByMBID.set(artist.id, stored.concat(indices));
   });
+  const edges = [];
+  const seen = new Set();
+  (data.connections || []).forEach(function (connection) {
+    const subjects = Array.from(new Set(indicesByMBID.get(connection.subjectMBID) || []));
+    const influencers = Array.from(new Set(indicesByMBID.get(connection.influencerMBID) || []));
+    if (!subjects.length || !influencers.length) return;
+    const sourceURL = connection.evidenceURL;
+    if (!sourceURL) return;
+    const uniqueSource = connection.subjectMBID + "|" + connection.influencerMBID + "|" + sourceURL;
+    if (seen.has(uniqueSource)) return;
+    seen.add(uniqueSource);
+    const sourceDomain = function (url) {
+      try { return new URL(url).hostname; } catch { return ""; }
+    };
+    function addEdge(fromIndex, toIndex) {
+      edges.push({
+        leftIndex: Math.min(fromIndex, toIndex),
+        rightIndex: Math.max(fromIndex, toIndex),
+        fromIndex: fromIndex,
+        toIndex: toIndex,
+        directionKnown: true,
+        kind: "Artist-level influence",
+        influencerArtist: connection.influencerLabel,
+        subjectArtist: connection.subjectLabel,
+        source: {
+          title: sourceDomain(sourceURL) || "Wikidata reference",
+          url: sourceURL,
+          domain: sourceDomain(sourceURL),
+          wikidataURL: connection.wikidataURL,
+          influencerMusicBrainzURL: connection.influencerMusicBrainzURL,
+        },
+      });
+    }
+    subjects.forEach(function (subjectIndex) { addEdge(influencers[0], subjectIndex); });
+    influencers.slice(1).forEach(function (influencerIndex) { addEdge(influencerIndex, subjects[0]); });
+  });
+  return edges;
+}
+
+async function researchPlaylistInfluences() {
+  if (!importedPlaylist || importedPlaylist.isResearching || importedPlaylist.researchComplete) return;
+  const uniqueArtists = Array.from(new Map(importedPlaylist.songs.map(function (song) {
+    const artist = String(song.artist || "").trim();
+    return [normalized(artist), artist];
+  }).filter(function (entry) { return entry[0]; }).map(function (entry) { return [entry[0], entry[1]]; })).values());
+  if (!uniqueArtists.length) return;
   importedPlaylist.isResearching = true;
   importedPlaylist.lastSearchError = "";
+  importedPlaylist.uniqueArtistCount = uniqueArtists.length;
   renderPlaylistConnections();
   try {
-    const response = await fetch("/api/playlist-connections", {
+    const response = await fetch("/api/structured-influences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ songs: batch }),
+      body: JSON.stringify({ artists: uniqueArtists }),
     });
     const data = await response.json().catch(function () { return {}; });
-    if (!response.ok) throw new Error(data.error || "Connection search failed (" + response.status + ").");
-    importedPlaylist.researchedCount += data.searchCount || batch.length;
-    importedPlaylist.researchOffset += data.searchCount || batch.length;
-    importedPlaylist.sourcedConnections = importedPlaylist.sourcedConnections.concat(playlistSourcedConnections(data.groups, importedPlaylist.songs));
+    if (!response.ok) throw new Error(data.error || "Structured influence lookup failed (" + response.status + ").");
+    importedPlaylist.resolvedArtists = data.resolvedArtists || [];
+    importedPlaylist.matchedArtistCount = data.matchedArtistCount || 0;
+    importedPlaylist.sourceClaimCount = data.connections ? data.connections.length : 0;
+    importedPlaylist.sourcedConnections = playlistStructuredConnections(data, importedPlaylist.songs);
+    importedPlaylist.researchedArtistCount = importedPlaylist.uniqueArtistCount;
+    importedPlaylist.researchComplete = true;
     renderPlaylistConnections();
     renderPlaylistMap();
   } catch (error) {
-    importedPlaylist.lastSearchError = error.message || "Connection search could not be completed.";
+    importedPlaylist.lastSearchError = error.message || "Structured influence lookup could not be completed.";
   } finally {
     importedPlaylist.isResearching = false;
     renderPlaylistConnections();
@@ -715,23 +772,21 @@ function renderPlaylistMap() {
   const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
   const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
   let connectionStory = "";
-  if (importedPlaylist && importedPlaylist.researchedCount > 0) {
+  if (importedPlaylist && importedPlaylist.researchComplete) {
     const storyEdges = importedPlaylist.sourcedConnections.slice(0, 6);
     const graph = playlistConnectionComponents(songs, importedPlaylist.sourcedConnections);
     const statusStory = storyEdges.length
-      ? '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and surfaced ' + importedPlaylist.sourcedConnections.length + ' sourced influence links involving ' + (songs.length - graph.isolated.length) + ' songs. ' + graph.isolated.length + ' have no sourced influence link yet.</p>'
-      : '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and did not find a source that clearly connects two tracks as influence or inspiration. Those songs remain unconnected in the influence map.</p>';
+      ? '<p>Structured lookups matched ' + importedPlaylist.matchedArtistCount + ' of ' + importedPlaylist.uniqueArtistCount + ' unique artists and found ' + importedPlaylist.sourceClaimCount + ' cited artist-level influence claims, connecting ' + (songs.length - graph.isolated.length) + ' playlist tracks. These claims describe influence between artists, not proof that one listed recording influenced another.</p>'
+      : '<p>Structured lookups matched ' + importedPlaylist.matchedArtistCount + ' of ' + importedPlaylist.uniqueArtistCount + ' unique artists but found no cited Wikidata influence statements connecting artists in this playlist. No Brave searches were run; missing data does not establish that no influence exists.</p>';
     const threadItems = storyEdges.map(function (edge) {
       const from = songs[edge.directionKnown ? edge.fromIndex : edge.leftIndex];
       const to = songs[edge.directionKnown ? edge.toIndex : edge.rightIndex];
-      const wording = edge.directionKnown
-        ? '<b>' + escapeHtml(from.title) + '</b> is reported as an influence on <b>' + escapeHtml(to.title) + '</b>.'
-        : '<b>' + escapeHtml(from.title) + '</b> and <b>' + escapeHtml(to.title) + '</b> are linked as influences, but the returned snippet does not make the direction clear.';
-      const evidence = '<a href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(edge.source.title) + ' ↗</a>';
+      const wording = '<b>' + escapeHtml(edge.influencerArtist || from.artist) + '</b> is listed as influencing <b>' + escapeHtml(edge.subjectArtist || to.artist) + '</b>; the displayed songs are examples by those artists.';
+      const evidence = '<a href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Cited source ↗</a>';
       return '<li>' + wording + ' ' + evidence + '</li>';
     }).join("");
     connectionStory = statusStory + (threadItems
-      ? '<div class="playlist-story-threads"><h4>Influence paths in this map</h4><ul>' + threadItems + '</ul></div>'
+      ? '<div class="playlist-story-threads"><h4>Artist influence paths in this map</h4><ul>' + threadItems + '</ul></div>'
       : "");
   }
   document.getElementById("playlist-story").innerHTML =
@@ -790,9 +845,12 @@ async function importPlaylistFile(file) {
       songs: parsed.songs,
       metadataConnections: sharedMetadataConnections(parsed.songs),
       sourcedConnections: [],
-      researchedCount: 0,
-      researchOffset: 0,
-      researchOrder: playlistResearchOrder(parsed.songs, sharedMetadataConnections(parsed.songs)),
+      resolvedArtists: [],
+      matchedArtistCount: 0,
+      uniqueArtistCount: 0,
+      researchedArtistCount: 0,
+      sourceClaimCount: 0,
+      researchComplete: false,
       isResearching: false,
     };
     playlistSelected.clear();
@@ -822,7 +880,7 @@ document.getElementById("playlist-file-input").addEventListener("change", functi
 document.querySelectorAll(".playlist-tab").forEach(function (button) {
   button.addEventListener("click", function () { selectPlaylistView(button.dataset.playlistView); });
 });
-document.getElementById("research-playlist-connections").addEventListener("click", researchNextPlaylistBatch);
+document.getElementById("research-playlist-connections").addEventListener("click", researchPlaylistInfluences);
 document.getElementById("playlist-songs").addEventListener("change", function (event) {
   const checkbox = event.target.closest("[data-playlist-song]");
   if (!checkbox) return;
