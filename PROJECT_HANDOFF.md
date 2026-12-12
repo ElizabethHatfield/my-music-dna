@@ -67,3 +67,8 @@ Updated 2026-12-11 ET.
 - The track directory allows selection of 3–5 songs for the existing Brave-backed sourced research flow. That flow only receives the selected song names after the user clicks Research selected songs; existing request and daily search limits remain in force.
 - The attached `Our 1st playlist.txt` has 70 tracks and is not stored in the repository or preloaded into the public app. The user can import the same file in the browser to view its map and story.
 - No live web research or Brave request was made as part of playlist import implementation.
+
+
+## Playlist import runtime fix — 2026-12-12
+- Live browser inspection showed the export importer was present in the UI but did not run because `readPlaylistFile` used `await` without being declared `async`, causing a JavaScript parse error before event handlers could initialize.
+- Fixed the declaration in app.js (commit cd59fd7730b2a431f2f8b473a349b936ffe293b0). Deployment and a live 70-track import check are pending.
