@@ -551,9 +551,11 @@ function renderPlaylistConnections() {
   const checked = importedPlaylist.researchedCount || 0;
   document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
     ? "Searching up to " + nextCount + " songs for documented influence, samples, interpolations, covers, songwriting, and collaborations…"
-    : checked
-      ? "Searched " + checked + " of " + songs.length + " songs · " + externalCount + " sourced links · " + (songs.length - connectedCount) + " songs with no mapped link yet."
-      : "Found " + importedPlaylist.metadataConnections.length + " shared-metadata links in the export · " + (songs.length - connectedCount) + " songs are currently unconnected.";
+    : importedPlaylist.lastSearchError
+      ? importedPlaylist.lastSearchError
+      : checked
+        ? "Searched " + checked + " of " + songs.length + " songs · " + externalCount + " sourced links · " + (songs.length - connectedCount) + " songs with no mapped link yet."
+        : "Found " + importedPlaylist.metadataConnections.length + " shared-metadata links in the export · " + (songs.length - connectedCount) + " songs are currently unconnected.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
@@ -586,6 +588,7 @@ async function researchNextPlaylistBatch() {
     return { title: song.title, artist: song.artist, index: index };
   });
   importedPlaylist.isResearching = true;
+  importedPlaylist.lastSearchError = "";
   renderPlaylistConnections();
   try {
     const response = await fetch("/api/playlist-connections", {
@@ -601,7 +604,7 @@ async function researchNextPlaylistBatch() {
     renderPlaylistConnections();
     renderPlaylistMap();
   } catch (error) {
-    document.getElementById("playlist-connection-status").textContent = error.message || "Connection search could not be completed.";
+    importedPlaylist.lastSearchError = error.message || "Connection search could not be completed.";
   } finally {
     importedPlaylist.isResearching = false;
     renderPlaylistConnections();
