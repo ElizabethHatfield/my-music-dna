@@ -5,7 +5,7 @@ const path = require("node:path");
 const PORT = Number(process.env.PORT || 10000);
 const ROOT = __dirname;
 const BRAVE_ENDPOINT = "https://api.search.brave.com/res/v1/web/search";
-const MAX_BODY_BYTES = 12 * 1024;
+const MAX_BODY_BYTES = 64 * 1024;
 const MAX_SEARCHES_PER_REQUEST = 15;
 const MAX_SEARCHES_PER_UTC_DAY = 30;
 const mimeTypes = {
@@ -51,6 +51,76 @@ function buildQueries(songs) {
     }
   }
   return queries.slice(0, MAX_SEARCHES_PER_REQUEST);
+}
+
+async function handlePlaylistConnections(request, response) {
+  if (request.method !== "POST") {
+    sendJson(response, 405, { error: "Use POST for playlist connection research." });
+    return;
+  }
+  const apiKey = process.env.BRAVE_SEARCH_API_KEY;
+  if (!apiKey) {
+    sendJson(response, 503, { error: "The server is missing BRAVE_SEARCH_API_KEY. Add it in this Web Service's Render Environment settings." });
+    return;
+  }
+
+  let payload;
+  try {
+    payload = await readJson(request);
+  } catch (error) {
+    sendJson(response, 400, { error: error.message === "Request is too large." ? error.message : "Request body must be valid JSON." });
+    return;
+  }
+
+  const rawSongs = payload && payload.songs;
+  if (!Array.isArray(rawSongs) || rawSongs.length < 1 || rawSongs.length > MAX_SEARCHES_PER_REQUEST) {
+    sendJson(response, 400, { error: "Search one to fifteen imported songs per batch." });
+    return;
+  }
+  if (rawSongs.some(function (song) {
+    return !song || typeof song.title !== "string" || !song.title.trim() || song.title.length > 160
+      || typeof song.artist !== "string" || !song.artist.trim() || song.artist.length > 160
+      || !Number.isInteger(song.index) || song.index < 0 || song.index >= 100;
+  })) {
+    sendJson(response, 400, { error: "Each batch item needs a title, artist, and valid playlist index." });
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (dailyCounter.day !== today) dailyCounter = { day: today, count: 0 };
+  const remaining = MAX_SEARCHES_PER_UTC_DAY - dailyCounter.count;
+  if (remaining <= 0) {
+    sendJson(response, 429, { error: "This server has reached its 30-search daily pilot limit. Try again tomorrow." });
+    return;
+  }
+  const allowedSongs = rawSongs.slice(0, Math.min(MAX_SEARCHES_PER_REQUEST, remaining));
+  const queries = allowedSongs.map(function (song) {
+    const query = ['"' + song.title.trim() + '"', '"' + song.artist.trim() + '"',
+      "influenced inspired sample interpolation cover songwriter producer collaboration"].join(" ");
+    return {
+      type: "playlist-song",
+      songIndex: song.index,
+      label: "Documented song links: " + song.title.trim() + " — " + song.artist.trim(),
+      query: query,
+    };
+  });
+  dailyCounter.count += queries.length;
+
+  const settled = await Promise.allSettled(queries.map(async function (item) {
+    return Object.assign({}, item, { results: await searchBrave(item.query, apiKey) });
+  }));
+  const groups = settled.map(function (item, index) {
+    return item.status === "fulfilled"
+      ? item.value
+      : Object.assign({}, queries[index], { results: [], error: item.reason && item.reason.message || "This search failed." });
+  });
+  const resultCount = groups.reduce(function (total, group) { return total + group.results.length; }, 0);
+  sendJson(response, 200, {
+    groups: groups,
+    searchCount: queries.length,
+    resultCount: resultCount,
+    note: "Search results are leads. A playlist edge is shown only when a result names both imported tracks and includes an explicit relationship cue.",
+  });
 }
 
 async function readJson(request) {
@@ -210,6 +280,11 @@ const server = http.createServer(function (request, response) {
   } else if (pathname === "/api/research") {
     handleResearch(request, response).catch(function () {
       if (!response.headersSent) sendJson(response, 502, { error: "Research request could not be completed." });
+      else response.destroy();
+    });
+  } else if (pathname === "/api/playlist-connections") {
+    handlePlaylistConnections(request, response).catch(function () {
+      if (!response.headersSent) sendJson(response, 502, { error: "Playlist connection search could not be completed." });
       else response.destroy();
     });
   } else if (pathname.startsWith("/api/")) {
