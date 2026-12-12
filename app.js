@@ -300,6 +300,267 @@ async function connectAppleMusic() {
   } catch (error) { button.textContent = 'Connect Apple Music'; appleStatus(error.message || 'Apple Music connection failed.', true); }
   finally { button.disabled = false; }
 }
+let importedPlaylist = null;
+let playlistSelected = new Set();
+
+function parsePlaylistTsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') { field += '"'; index += 1; }
+      else if (character === '"') quoted = false;
+      else field += character;
+    } else if (character === '"' && field.length === 0) quoted = true;
+    else if (character === "\t") { row.push(field); field = ""; }
+    else if (character === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else if (character !== "\r") field += character;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  if (!rows.length) return [];
+  const headers = rows.shift().map(function (value) { return normalized(value).replace(/\s+/g, " "); });
+  const findColumn = function (names) { return headers.findIndex(function (value) { return names.indexOf(value) !== -1; }); };
+  const titleColumn = findColumn(["name", "song", "track name"]);
+  const artistColumn = findColumn(["artist", "artists"]);
+  const albumColumn = findColumn(["album"]);
+  const genreColumn = findColumn(["genre"]);
+  const yearColumn = findColumn(["year", "release year"]);
+  if (titleColumn < 0 || artistColumn < 0) throw new Error("The text export needs Name and Artist columns.");
+  return rows.map(function (values) {
+    return {
+      title: String(values[titleColumn] || "").trim(),
+      artist: String(values[artistColumn] || "").trim(),
+      album: albumColumn < 0 ? "" : String(values[albumColumn] || "").trim(),
+      genre: genreColumn < 0 ? "" : String(values[genreColumn] || "").trim(),
+      year: yearColumn < 0 ? "" : String(values[yearColumn] || "").trim(),
+    };
+  }).filter(function (track) { return track.title && track.artist; });
+}
+
+function parseApplePlistValue(element) {
+  const tag = element.tagName.toLowerCase();
+  if (tag === "dict") {
+    const result = {};
+    const children = Array.from(element.children);
+    for (let index = 0; index + 1 < children.length; index += 2) {
+      if (children[index].tagName.toLowerCase() === "key") result[children[index].textContent] = parseApplePlistValue(children[index + 1]);
+    }
+    return result;
+  }
+  if (tag === "array") return Array.from(element.children).map(parseApplePlistValue);
+  if (tag === "true") return true;
+  if (tag === "false") return false;
+  return element.textContent || "";
+}
+
+function parseApplePlist(text) {
+  const documentXml = new DOMParser().parseFromString(text, "application/xml");
+  if (documentXml.querySelector("parsererror")) throw new Error("This XML export could not be read.");
+  const plist = documentXml.querySelector("plist");
+  if (!plist || !plist.firstElementChild) throw new Error("This doesn’t look like an Apple Music playlist XML file.");
+  const data = parseApplePlistValue(plist.firstElementChild);
+  const trackMap = data.Tracks || {};
+  const playlists = Array.isArray(data.Playlists) ? data.Playlists : [];
+  const custom = playlists.filter(function (playlist) {
+    return !playlist.Master && !playlist["All Items"] && !playlist["Distinguished Kind"]
+      && Array.isArray(playlist["Playlist Items"]) && playlist["Playlist Items"].length;
+  });
+  const chosen = custom[0];
+  const items = chosen ? chosen["Playlist Items"] : [];
+  const orderedTracks = items.map(function (item) { return trackMap[String(item["Track ID"])]; }).filter(Boolean);
+  const sourceTracks = orderedTracks.length ? orderedTracks : Object.keys(trackMap).map(function (id) { return trackMap[id]; });
+  return {
+    name: chosen && chosen.Name || "",
+    songs: sourceTracks.map(function (track) {
+      return {
+        title: String(track.Name || "").trim(),
+        artist: String(track.Artist || "").trim(),
+        album: String(track.Album || "").trim(),
+        genre: String(track.Genre || "").trim(),
+        year: String(track.Year || "").trim(),
+      };
+    }).filter(function (track) { return track.title && track.artist; }),
+  };
+}
+
+async function readPlaylistFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let text;
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
+  else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = new TextDecoder("utf-16be").decode(bytes);
+  else text = new TextDecoder("utf-8").decode(bytes);
+  text = text.replace(/^\uFEFF/, "");
+  if (file.name.toLowerCase().endsWith(".xml") || /^\s*<\?xml|^\s*<plist/i.test(text)) return parseApplePlist(text);
+  return { name: "", songs: parsePlaylistTsv(text) };
+}
+
+function playlistStats(songs) {
+  const genres = new Map();
+  const decades = new Map();
+  const artists = new Map();
+  const years = [];
+  songs.forEach(function (song) {
+    const genre = song.genre || "Unlabeled";
+    genres.set(genre, (genres.get(genre) || 0) + 1);
+    const artistKey = song.artist;
+    const artistEntry = artists.get(artistKey) || { count: 0, tracks: [] };
+    artistEntry.count += 1;
+    artistEntry.tracks.push(song.title);
+    artists.set(artistKey, artistEntry);
+    const year = Number(song.year);
+    if (Number.isFinite(year) && year >= 1900 && year <= new Date().getFullYear()) {
+      years.push(year);
+      const decade = Math.floor(year / 10) * 10;
+      decades.set(decade, (decades.get(decade) || 0) + 1);
+    }
+  });
+  const sortCounts = function (map) {
+    return Array.from(map.entries()).sort(function (left, right) { return right[1] - left[1] || String(left[0]).localeCompare(String(right[0])); });
+  };
+  return {
+    genres: sortCounts(genres),
+    decades: sortCounts(decades),
+    artists: Array.from(artists.entries()).map(function (entry) { return { artist: entry[0], count: entry[1].count, tracks: entry[1].tracks }; })
+      .filter(function (entry) { return entry.count > 1; }).sort(function (left, right) { return right.count - left.count || left.artist.localeCompare(right.artist); }),
+    years: years,
+  };
+}
+
+function renderPlaylistMap() {
+  const songs = importedPlaylist.songs;
+  const stats = playlistStats(songs);
+  const genreCards = stats.genres.slice(0, 6).map(function (entry) {
+    const genre = entry[0];
+    const matches = songs.filter(function (song) { return (song.genre || "Unlabeled") === genre; });
+    const sample = matches.slice(0, 4).map(function (song) {
+      return '<li><b>' + escapeHtml(song.title) + '</b><small>' + escapeHtml(song.artist) + (song.year ? " · " + escapeHtml(song.year) : "") + '</small></li>';
+    }).join("");
+    const remaining = matches.length - Math.min(matches.length, 4);
+    return '<article class="playlist-cluster"><div class="playlist-cluster-head"><h3>' + escapeHtml(genre) + '</h3><span>' + matches.length + ' songs</span></div><ul>' + sample + '</ul>'
+      + (remaining ? '<p class="playlist-more">+' + remaining + ' more in this cluster</p>' : "") + '</article>';
+  }).join("");
+  const decadeBars = stats.decades.map(function (entry) {
+    const percent = Math.round(entry[1] / Math.max(1, stats.years.length) * 100);
+    return '<div class="playlist-decade"><span>' + entry[0] + 's</span><div class="playlist-bar"><i style="width:' + percent + '%"></i></div><b>' + entry[1] + '</b></div>';
+  }).join("");
+  const repeats = stats.artists.length
+    ? stats.artists.slice(0, 8).map(function (entry) {
+        return '<article class="playlist-repeat"><b>' + escapeHtml(entry.artist) + '</b><span>' + entry.count + ' tracks</span><small>' + entry.tracks.map(escapeHtml).join(" · ") + '</small></article>';
+      }).join("")
+    : '<p class="playlist-empty">No artist appears more than once.</p>';
+  const startYear = stats.years.length ? Math.min.apply(null, stats.years) : "";
+  const endYear = stats.years.length ? Math.max.apply(null, stats.years) : "";
+  const leadGenre = stats.genres.length ? stats.genres[0][0] : "Unlabeled";
+  const leadDecade = stats.decades.length ? stats.decades[0][0] + "s" : "multiple eras";
+  document.getElementById("playlist-map").innerHTML =
+    '<div class="playlist-stat-grid"><article><b>' + songs.length + '</b><span>songs</span></article><article><b>' + stats.genres.length + '</b><span>genre labels</span></article><article><b>' + (startYear && endYear ? startYear + "–" + endYear : "—") + '</b><span>year span</span></article><article><b>' + escapeHtml(leadGenre) + '</b><span>largest genre</span></article></div>'
+    + '<div class="playlist-map-section"><div class="playlist-section-title"><div><span class="eyebrow small-eyebrow">SOUND NEIGHBORHOODS</span><h3>Genre clusters</h3></div><small>Largest labels in the export</small></div><div class="playlist-cluster-grid">' + genreCards + '</div></div>'
+    + '<div class="playlist-map-columns"><section class="playlist-map-section"><div class="playlist-section-title"><div><span class="eyebrow small-eyebrow">TIME</span><h3>When these songs land</h3></div><small>Most represented: ' + escapeHtml(leadDecade) + '</small></div><div class="playlist-decades">' + (decadeBars || '<p class="playlist-empty">No release years in this export.</p>') + '</div></section>'
+    + '<section class="playlist-map-section"><div class="playlist-section-title"><div><span class="eyebrow small-eyebrow">REPEAT ARTISTS</span><h3>Returning voices</h3></div><small>Artists with multiple tracks</small></div><div class="playlist-repeats">' + repeats + '</div></section></div>'
+    + '<p class="playlist-method-note">Map edges here mean shared genre, era, or artist metadata. They are listening-map clusters, not claims that one artist influenced another.</p>';
+  const topGenres = stats.genres.slice(0, 3).map(function (entry) { return entry[0] + " (" + entry[1] + ")"; });
+  const topRepeats = stats.artists.slice(0, 3).map(function (entry) { return entry.artist + " (" + entry.count + ")"; });
+  const genreSentence = topGenres.length ? "The most common genre labels are " + topGenres.join(", ") + "." : "The export has no genre labels.";
+  const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
+  const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
+  document.getElementById("playlist-story").innerHTML =
+    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">YOUR PLAYLIST STORY</span><h3>A wide-ranging collection with a clear center of gravity</h3><p>This export holds ' + songs.length + ' songs. ' + genreSentence + ' ' + rangeSentence + ' ' + repeatSentence + '</p><p>The map shows two kinds of continuity: sounds and eras that sit near one another, and artists you return to more than once. The breadth of the years and genre labels leaves room for both familiar favorites and newer discoveries.</p><p class="playlist-method-note">This story is generated from the export’s titles, artists, genre labels, and years. It does not infer your personality or claim undocumented influence links.</p></article>';
+}
+
+function updatePlaylistSelection() {
+  const count = playlistSelected.size;
+  const countLabel = document.getElementById("playlist-selection-count");
+  const researchButton = document.getElementById("research-playlist-selection");
+  if (countLabel) countLabel.textContent = count + " selected · choose 3–5 for sourced song research";
+  if (researchButton) researchButton.disabled = count < 3 || count > 5;
+}
+
+function renderPlaylistSongs() {
+  const list = importedPlaylist.songs.map(function (song, index) {
+    const checked = playlistSelected.has(index);
+    const searchUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(song.title + " " + song.artist);
+    return '<label class="playlist-song-row"><input type="checkbox" data-playlist-song="' + index + '"' + (checked ? " checked" : "") + '><span class="playlist-song-index">' + String(index + 1).padStart(2, "0") + '</span><span class="playlist-song-info"><b>' + escapeHtml(song.title) + '</b><small>' + escapeHtml(song.artist) + (song.year ? " · " + escapeHtml(song.year) : "") + '</small></span><a href="' + escapeHtml(searchUrl) + '" target="_blank" rel="noopener noreferrer">▶ Listen</a></label>';
+  }).join("");
+  document.getElementById("playlist-songs").innerHTML =
+    '<div class="playlist-songs-toolbar"><p>All ' + importedPlaylist.songs.length + ' tracks from ' + escapeHtml(importedPlaylist.fileName) + '</p><span id="playlist-selection-count">0 selected · choose 3–5 for sourced song research</span></div>'
+    + '<div class="playlist-songs-list">' + list + '</div><div class="playlist-songs-footer"><p>Choose 3–5 tracks to send through the app’s existing web research flow.</p><button id="research-playlist-selection" class="primary-button" type="button" disabled>Research selected songs <span>→</span></button></div>';
+  document.getElementById("research-playlist-selection").addEventListener("click", function () {
+    if (playlistSelected.size < 3 || playlistSelected.size > 5) return;
+    const selected = Array.from(playlistSelected).sort(function (x, y) { return x - y; }).map(function (index) { return importedPlaylist.songs[index]; });
+    songInputs.forEach(function (input, index) {
+      const song = selected[index];
+      input.value = song ? song.title + " — " + song.artist : "";
+      memoryInputs[index].value = "";
+    });
+    document.getElementById("playlist-results").hidden = true;
+    buildButton.click();
+  });
+  updatePlaylistSelection();
+}
+
+function selectPlaylistView(view) {
+  document.querySelectorAll(".playlist-tab").forEach(function (tab) {
+    const active = tab.dataset.playlistView === view;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  ["map", "story", "songs"].forEach(function (name) {
+    document.getElementById("playlist-" + name).hidden = name !== view;
+  });
+}
+
+async function importPlaylistFile(file) {
+  try {
+    const parsed = await readPlaylistFile(file);
+    if (!parsed.songs || parsed.songs.length < 3) throw new Error("The export needs at least three songs with both a title and artist.");
+    importedPlaylist = {
+      name: parsed.name || file.name.replace(/\.(txt|xml)$/i, ""),
+      fileName: file.name,
+      songs: parsed.songs,
+    };
+    playlistSelected.clear();
+    document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>mapped by sound and era.</em>';
+    document.getElementById("playlist-status").textContent = "Playlist map ready · " + importedPlaylist.songs.length + " songs · generated locally from the file.";
+    document.getElementById("playlist-results").hidden = false;
+    researchResults.hidden = true;
+    demoResult.hidden = true;
+    renderPlaylistMap();
+    renderPlaylistSongs();
+    selectPlaylistView("map");
+    document.getElementById("playlist-results").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    showToast(error.message || "Could not read this playlist export.");
+  }
+}
+
+document.getElementById("import-playlist").addEventListener("click", function () {
+  document.getElementById("playlist-file-input").click();
+});
+document.getElementById("playlist-file-input").addEventListener("change", function (event) {
+  const file = event.target.files && event.target.files[0];
+  if (file) importPlaylistFile(file);
+  event.target.value = "";
+});
+document.querySelectorAll(".playlist-tab").forEach(function (button) {
+  button.addEventListener("click", function () { selectPlaylistView(button.dataset.playlistView); });
+});
+document.getElementById("playlist-songs").addEventListener("change", function (event) {
+  const checkbox = event.target.closest("[data-playlist-song]");
+  if (!checkbox) return;
+  const index = Number(checkbox.dataset.playlistSong);
+  if (checkbox.checked) {
+    if (playlistSelected.size >= 5) { checkbox.checked = false; showToast("Choose up to five songs"); return; }
+    playlistSelected.add(index);
+  } else playlistSelected.delete(index);
+  updatePlaylistSelection();
+});
+document.getElementById("edit-playlist").addEventListener("click", function () {
+  setup.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
 document.getElementById('connect-apple-music').addEventListener('click', connectAppleMusic);
 document.getElementById('close-apple-picker').addEventListener('click', function () { document.getElementById('apple-picker').hidden = true; });
 document.getElementById('apple-library-search').addEventListener('input', function (event) {
