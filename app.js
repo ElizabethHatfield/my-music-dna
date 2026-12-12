@@ -454,15 +454,8 @@ function playlistResearchOrder(songs, edges) {
 }
 
 function playlistRelationshipKind(text) {
-  const value = String(text || "").toLowerCase();
-  if (/interpolat/.test(value)) return "Interpolation";
-  if (/sampl/.test(value)) return "Sampling";
-  if (/cover version|covered by|cover of|cover song|covers/.test(value)) return "Cover relationship";
-  if (/influenc|inspired by|inspiration/.test(value)) return "Influence / inspiration";
-  if (/co[- ]?writ|songwriter|written by|wrote the song/.test(value)) return "Shared songwriting";
-  if (/produc|produced by/.test(value)) return "Shared production";
-  if (/collaborat|performed together|worked together|recorded together|bandmate|band member/.test(value)) return "Collaboration";
-  return "";
+  return /influenc|inspired by|inspiration from|influence from|influence on/.test(String(text || "").toLowerCase())
+    ? "Influence / inspiration" : "";
 }
 
 function sourceMentionsTrack(text, song) {
@@ -474,29 +467,55 @@ function sourceMentionsTrack(text, song) {
     && haystack.includes(" " + artist + " ");
 }
 
+function inferInfluenceDirection(text, firstIndex, secondIndex, songs) {
+  const haystack = " " + normalized(text) + " ";
+  const firstTitle = normalized(songs[firstIndex].title);
+  const secondTitle = normalized(songs[secondIndex].title);
+  const firstAt = haystack.indexOf(" " + firstTitle + " ");
+  const secondAt = haystack.indexOf(" " + secondTitle + " ");
+  if (firstAt < 0 || secondAt < 0 || firstAt === secondAt) return null;
+  const firstEnd = firstAt + firstTitle.length + 2;
+  const secondEnd = secondAt + secondTitle.length + 2;
+  const forwardOrder = firstAt < secondAt;
+  const between = forwardOrder
+    ? haystack.slice(firstEnd, secondAt)
+    : haystack.slice(secondEnd, firstAt);
+  if (/influenced by|inspired by|inspiration from|influence from/.test(between)) {
+    return forwardOrder ? { fromIndex: secondIndex, toIndex: firstIndex } : { fromIndex: firstIndex, toIndex: secondIndex };
+  }
+  if (/influenced|inspired|influence on|influence/.test(between)) {
+    return forwardOrder ? { fromIndex: firstIndex, toIndex: secondIndex } : { fromIndex: secondIndex, toIndex: firstIndex };
+  }
+  return null;
+}
+
 function playlistSourcedConnections(groups, songs) {
   const edges = [];
   (groups || []).forEach(function (group) {
-    const leftIndex = Number(group.songIndex);
-    const left = songs[leftIndex];
-    if (!left) return;
+    const firstIndex = Number(group.songIndex);
+    const first = songs[firstIndex];
+    if (!first) return;
     (group.results || []).forEach(function (source) {
       const searchable = [source.title, source.description].join(" ");
       const kind = playlistRelationshipKind(searchable);
-      if (!kind || !sourceMentionsTrack(searchable, left)) return;
+      if (!kind || !sourceMentionsTrack(searchable, first)) return;
       let sourceUrl = "";
       try {
         const parsed = new URL(source.url);
         if (parsed.protocol === "https:" || parsed.protocol === "http:") sourceUrl = parsed.href;
       } catch {}
       if (!sourceUrl) return;
-      songs.forEach(function (right, rightIndex) {
-        if (rightIndex === leftIndex || !sourceMentionsTrack(searchable, right)) return;
-        const pair = [leftIndex, rightIndex].sort(function (a, b) { return a - b; });
+      songs.forEach(function (second, secondIndex) {
+        if (secondIndex === firstIndex || !sourceMentionsTrack(searchable, second)) return;
+        const pair = [firstIndex, secondIndex].sort(function (a, b) { return a - b; });
+        const direction = inferInfluenceDirection(searchable, firstIndex, secondIndex, songs);
         edges.push({
-          type: "source",
+          type: "influence",
           leftIndex: pair[0],
           rightIndex: pair[1],
+          fromIndex: direction && direction.fromIndex,
+          toIndex: direction && direction.toIndex,
+          directionKnown: Boolean(direction),
           kind: kind,
           note: source.description || source.title,
           source: { title: source.title || source.url, url: sourceUrl, domain: source.domain || "" },
@@ -507,7 +526,7 @@ function playlistSourcedConnections(groups, songs) {
   const unique = new Map();
   edges.forEach(function (edge) {
     const key = edge.leftIndex + ":" + edge.rightIndex + ":" + edge.source.url;
-    if (!unique.has(key)) unique.set(key, edge);
+    if (!unique.has(key) || (!unique.get(key).directionKnown && edge.directionKnown)) unique.set(key, edge);
   });
   return Array.from(unique.values());
 }
@@ -543,9 +562,9 @@ function playlistConnectionComponents(songs, edges) {
 function renderPlaylistConnections() {
   if (!importedPlaylist) return;
   const songs = importedPlaylist.songs;
-  const edges = importedPlaylist.metadataConnections.concat(importedPlaylist.sourcedConnections);
+  const edges = importedPlaylist.sourcedConnections;
   const graph = playlistConnectionComponents(songs, edges);
-  const externalCount = importedPlaylist.sourcedConnections.length;
+  const influenceCount = edges.length;
   const connectedCount = songs.length - graph.isolated.length;
   const searchButton = document.getElementById("research-playlist-connections");
   const nextCount = Math.min(15, importedPlaylist.researchOrder.length - importedPlaylist.researchOffset);
@@ -553,36 +572,44 @@ function renderPlaylistConnections() {
   searchButton.textContent = importedPlaylist.isResearching
     ? "Searching this batch…"
     : importedPlaylist.researchOffset === 0
-      ? "Find documented connections"
-      : nextCount > 0 ? "Search next " + nextCount + " songs" : "Playlist search complete";
+      ? "Find influence connections"
+      : nextCount > 0 ? "Search next " + nextCount + " songs" : "Influence search complete";
   const checked = importedPlaylist.researchedCount || 0;
   document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
-    ? "Searching up to " + nextCount + " songs for documented influence, samples, interpolations, covers, songwriting, and collaborations…"
+    ? "Searching up to " + nextCount + " songs for documented influence and inspiration…"
     : importedPlaylist.lastSearchError
       ? importedPlaylist.lastSearchError
       : checked
-        ? "Searched " + checked + " of " + songs.length + " songs · " + externalCount + " sourced links · " + (songs.length - connectedCount) + " songs with no mapped link yet."
-        : "Found " + importedPlaylist.metadataConnections.length + " shared-metadata links in the export · " + (songs.length - connectedCount) + " songs are currently unconnected.";
+        ? "Searched " + checked + " of " + songs.length + " songs · " + influenceCount + " sourced influence links · " + graph.isolated.length + " songs have no sourced influence link yet."
+        : "No influence search has run yet · " + songs.length + " songs await sourced influence evidence.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
-      const left = songs[edge.leftIndex];
-      const right = songs[edge.rightIndex];
-      const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(left.title) + '</b><small>' + escapeHtml(left.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(edge.kind) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(right.title) + '</b><small>' + escapeHtml(right.artist) + '</small></span></div>';
-      const evidence = edge.type === "source"
-        ? '<p class="playlist-edge-note">' + escapeHtml(edge.note) + '</p><a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Evidence: ' + escapeHtml(edge.source.title) + ' ↗</a><small class="playlist-edge-domain">' + escapeHtml(edge.source.domain) + '</small>'
-        : '<details class="playlist-edge-evidence"><summary>View evidence from imported file</summary><p>Both tracks list the same ' + escapeHtml(edge.kind.replace("Shared ", "").toLowerCase()) + ': <b>' + escapeHtml(edge.value) + '</b>.</p><small>Source: ' + escapeHtml(importedPlaylist.fileName) + '</small></details>';
+      const fromIndex = edge.directionKnown ? edge.fromIndex : edge.leftIndex;
+      const toIndex = edge.directionKnown ? edge.toIndex : edge.rightIndex;
+      const from = songs[fromIndex];
+      const to = songs[toIndex];
+      const marker = edge.directionKnown ? "→" : "↔";
+      const directionLabel = edge.directionKnown ? "Influence direction from source" : "Influence link · direction unclear";
+      const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(from.title) + '</b><small>' + escapeHtml(from.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(marker + " " + directionLabel) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(to.title) + '</b><small>' + escapeHtml(to.artist) + '</small></span></div>';
+      const evidence = '<p class="playlist-edge-note">' + escapeHtml(edge.note) + '</p><a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Evidence: ' + escapeHtml(edge.source.title) + ' ↗</a><small class="playlist-edge-domain">' + escapeHtml(edge.source.domain) + '</small>';
       return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
     }).join("");
-    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">CONNECTED GROUP ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
+    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">INFLUENCE PATH ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
   }).join("");
   const isolatedHtml = graph.isolated.length
-    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' unconnected song' + (graph.isolated.length === 1 ? "" : "s") + '</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
-    : '<p class="playlist-all-connected">Every imported song currently appears in a connected group.</p>';
+    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs with no sourced influence link yet</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
+    : '<p class="playlist-all-connected">Every imported song currently appears in a sourced influence path.</p>';
+  const metadataEdges = importedPlaylist.metadataConnections.map(function (edge) {
+    return '<li><b>' + escapeHtml(songs[edge.leftIndex].title) + '</b> ↔ <b>' + escapeHtml(songs[edge.rightIndex].title) + '</b><small>' + escapeHtml(edge.kind) + ': ' + escapeHtml(edge.value) + ' · ' + escapeHtml(importedPlaylist.fileName) + '</small></li>';
+  }).join("");
+  const metadataContext = metadataEdges
+    ? '<details class="playlist-metadata-context"><summary>Shared metadata context · ' + importedPlaylist.metadataConnections.length + ' pairs (not influence evidence)</summary><ul>' + metadataEdges + '</ul></details>'
+    : "";
   document.getElementById("playlist-connection-map").innerHTML =
-    (componentHtml || '<div class="playlist-no-connections"><b>No supported links yet.</b><p>Shared genre or decade alone does not create an edge. Search for documented musical relationships to expand the map.</p></div>')
-    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Sourced relationship lead</span><span><i class="legend-metadata"></i> Shared export metadata</span></div>'
-    + isolatedHtml;
+    (componentHtml || '<div class="playlist-no-connections"><b>No sourced influence links yet.</b><p>The imported file can show shared artists, composers, producers, and albums, but those overlaps do not establish influence. Search for documented influence or inspiration to add a link.</p></div>')
+    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Source names both tracks and an influence relation</span><span>Arrow shown only when direction is clear in the result</span></div>'
+    + isolatedHtml + metadataContext;
 }
 
 async function researchNextPlaylistBatch() {
@@ -688,25 +715,23 @@ function renderPlaylistMap() {
   const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
   const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
   let connectionStory = "";
-  if (importedPlaylist) {
-    const storyEdges = importedPlaylist.sourcedConnections.concat(importedPlaylist.metadataConnections).slice(0, 6);
-    const graph = playlistConnectionComponents(songs, importedPlaylist.metadataConnections.concat(importedPlaylist.sourcedConnections));
-    const linkedSources = importedPlaylist.sourcedConnections.length;
-    const statusStory = importedPlaylist.researchedCount > 0
-      ? linkedSources
-        ? '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs. It found ' + linkedSources + ' sourced relationship leads involving ' + (songs.length - graph.isolated.length) + ' songs; ' + graph.isolated.length + ' songs have no mapped connection yet.</p>'
-        : '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and has not yet surfaced a source that clearly connects two tracks in this playlist. Unconnected songs stay visible without invented links.</p>'
-      : "";
+  if (importedPlaylist && importedPlaylist.researchedCount > 0) {
+    const storyEdges = importedPlaylist.sourcedConnections.slice(0, 6);
+    const graph = playlistConnectionComponents(songs, importedPlaylist.sourcedConnections);
+    const statusStory = storyEdges.length
+      ? '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and surfaced ' + storyEdges.length + ' sourced influence links involving ' + (songs.length - graph.isolated.length) + ' songs. ' + graph.isolated.length + ' have no sourced influence link yet.</p>'
+      : '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and did not find a source that clearly connects two tracks as influence or inspiration. Those songs remain unconnected in the influence map.</p>';
     const threadItems = storyEdges.map(function (edge) {
-      const left = songs[edge.leftIndex];
-      const right = songs[edge.rightIndex];
-      const evidence = edge.type === "source"
-        ? '<a href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(edge.source.title) + ' ↗</a>'
-        : '<details class="playlist-edge-evidence"><summary>Imported metadata</summary><p>Both tracks list the same ' + escapeHtml(edge.kind.replace("Shared ", "").toLowerCase()) + ': <b>' + escapeHtml(edge.value) + '</b>.</p></details>';
-      return '<li><b>' + escapeHtml(left.title) + '</b> connects to <b>' + escapeHtml(right.title) + '</b> through ' + escapeHtml(edge.kind.toLowerCase()) + '. ' + evidence + '</li>';
+      const from = songs[edge.directionKnown ? edge.fromIndex : edge.leftIndex];
+      const to = songs[edge.directionKnown ? edge.toIndex : edge.rightIndex];
+      const wording = edge.directionKnown
+        ? '<b>' + escapeHtml(from.title) + '</b> is reported as an influence on <b>' + escapeHtml(to.title) + '</b>.'
+        : '<b>' + escapeHtml(from.title) + '</b> and <b>' + escapeHtml(to.title) + '</b> are linked as influences, but the returned snippet does not make the direction clear.';
+      const evidence = '<a href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(edge.source.title) + ' ↗</a>';
+      return '<li>' + wording + ' ' + evidence + '</li>';
     }).join("");
     connectionStory = statusStory + (threadItems
-      ? '<div class="playlist-story-threads"><h4>Threads in this map</h4><ul>' + threadItems + '</ul></div>'
+      ? '<div class="playlist-story-threads"><h4>Influence paths in this map</h4><ul>' + threadItems + '</ul></div>'
       : "");
   }
   document.getElementById("playlist-story").innerHTML =
@@ -771,7 +796,7 @@ async function importPlaylistFile(file) {
       isResearching: false,
     };
     playlistSelected.clear();
-    document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>mapped by sound and era.</em>';
+    document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>influence map.</em>';
     document.getElementById("playlist-status").textContent = "Playlist map ready · " + importedPlaylist.songs.length + " songs · generated locally from the file.";
     document.getElementById("playlist-results").hidden = false;
     researchResults.hidden = true;
@@ -779,7 +804,7 @@ async function importPlaylistFile(file) {
     renderPlaylistMap();
     renderPlaylistSongs();
     renderPlaylistConnections();
-    selectPlaylistView("map");
+    selectPlaylistView("connections");
     document.getElementById("playlist-results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     showToast(error.message || "Could not read this playlist export.");
