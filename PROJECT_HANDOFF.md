@@ -69,6 +69,9 @@ Updated 2026-12-11 ET.
 - No live web research or Brave request was made as part of playlist import implementation.
 
 
-## Playlist import fixes — 2026-12-12
-- Live browser inspection exposed two importer defects: an async declaration syntax error, and an Apple Music text export using CR-only line endings while the TSV parser only split on LF.
-- Corrected the async declaration and made TSV parsing handle CR, LF, and CRLF (app.js commit 1abd733b3adb489e06ca02e78ef495f6ca08b853). A live 70-track import check is pending.
+## Playlist import fixes and live verification — 2026-12-12
+- Live browser inspection exposed two importer defects: a duplicated async modifier that caused a JavaScript parse error, and this Apple Music text export using CR-only line endings while the TSV parser only split on LF.
+- Corrected the async declaration and made TSV parsing handle CR, LF, and CRLF (app.js commit 1abd733b3adb489e06ca02e78ef495f6ca08b853).
+- Verified on production: imported `Our 1st playlist.txt`, generated the map and story locally, and displayed all 70 tracks. The map reports 16 genre labels, Rock (30), Pop (16), Alternative (8), years 1965–2025, 1990s as the largest decade (20 tracks), and repeat-artist clusters led by Genesis (4) and Peter Gabriel (3).
+- No playlist batch was sent to Brave Search. The importer uses metadata clusters and does not claim those clusters prove influence. The exact imported result lives in the browser session; the export is not stored on the server or committed to the repository.
+- Production was verified on Render deploy `dep-dce9s0tbedkc73epcig0` (source commit `2021dc47ab6965921d74ea6daa348eb75d50c8c9`).
