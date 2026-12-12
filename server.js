@@ -61,7 +61,7 @@ let musicBrainzRequestQueue = Promise.resolve();
 let musicBrainzLastRequestAt = 0;
 
 function normalizeArtistName(value) {
-  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function musicBrainzSearchArtist(name) {
@@ -109,7 +109,7 @@ function wikidataInfluenceQuery(mbids) {
     '  FILTER(LANG(?influencerLabel) = "en")',
     '  FILTER(STRSTARTS(STR(?evidenceURL), "https://") || STRSTARTS(STR(?evidenceURL), "http://"))',
     "}",
-  ].join("\\n");
+  ].join("\n");
 }
 
 async function handleStructuredInfluences(request, response) {
