@@ -217,7 +217,8 @@ async function handleParallelInfluences(request, response) {
   }
   sendJson(response, 200, {
     groups: groups,
-    searchCount: angles.length + providerTasks.length,\n    providerCounts: { Parallel: angles.length, Exa: addedGroups[0].error ? 0 : 1, Tavily: addedGroups[1].error ? 0 : 1 },
+    searchCount: angles.length + providerTasks.length,
+    providerCounts: { Parallel: angles.length, Exa: addedGroups[0].error ? 0 : 1, Tavily: addedGroups[1].error ? 0 : 1 },
     failedSearchCount: failedSearchCount,
     resultCount: groups.reduce(function (total, group) { return total + group.results.length; }, 0),
     braveSearchCount: 0,
