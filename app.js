@@ -328,6 +328,8 @@ function parsePlaylistTsv(text) {
   const findColumn = function (names) { return headers.findIndex(function (value) { return names.indexOf(value) !== -1; }); };
   const titleColumn = findColumn(["name", "song", "track name"]);
   const artistColumn = findColumn(["artist", "artists"]);
+  const composerColumn = findColumn(["composer", "songwriter", "writer"]);
+  const producerColumn = findColumn(["producer"]);
   const albumColumn = findColumn(["album"]);
   const genreColumn = findColumn(["genre"]);
   const yearColumn = findColumn(["year", "release year"]);
@@ -336,6 +338,8 @@ function parsePlaylistTsv(text) {
     return {
       title: String(values[titleColumn] || "").trim(),
       artist: String(values[artistColumn] || "").trim(),
+      composer: composerColumn < 0 ? "" : String(values[composerColumn] || "").trim(),
+      producer: producerColumn < 0 ? "" : String(values[producerColumn] || "").trim(),
       album: albumColumn < 0 ? "" : String(values[albumColumn] || "").trim(),
       genre: genreColumn < 0 ? "" : String(values[genreColumn] || "").trim(),
       year: yearColumn < 0 ? "" : String(values[yearColumn] || "").trim(),
@@ -381,6 +385,8 @@ function parseApplePlist(text) {
       return {
         title: String(track.Name || "").trim(),
         artist: String(track.Artist || "").trim(),
+        composer: String(track.Composer || track.Writer || "").trim(),
+        producer: String(track.Producer || "").trim(),
         album: String(track.Album || "").trim(),
         genre: String(track.Genre || "").trim(),
         year: String(track.Year || "").trim(),
@@ -405,6 +411,7 @@ function sharedMetadataConnections(songs) {
   const fields = [
     ["artist", "Shared artist"],
     ["composer", "Shared composer"],
+    ["producer", "Shared producer"],
     ["album", "Shared album"],
   ];
   fields.forEach(function (field) {
