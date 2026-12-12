@@ -112,6 +112,101 @@ function wikidataInfluenceQuery(mbids) {
   ].join("\n");
 }
 
+async function handleParallelInfluences(request, response) {
+  if (request.method !== "POST") {
+    sendJson(response, 405, { error: "Use POST for Parallel playlist influence research." });
+    return;
+  }
+  const apiKey = process.env.PARALLEL_API_KEY;
+  if (!apiKey) {
+    sendJson(response, 503, { error: "The server is missing PARALLEL_API_KEY. Add it in this Web Service's Render Environment settings." });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readJson(request);
+  } catch (error) {
+    sendJson(response, 400, { error: error.message === "Request is too large." ? error.message : "Request body must be valid JSON." });
+    return;
+  }
+  const rawArtists = payload && payload.artists;
+  if (!Array.isArray(rawArtists) || rawArtists.length < 1 || rawArtists.length > 100
+    || rawArtists.some(function (name) { return typeof name !== "string" || !name.trim() || name.length > 200; })) {
+    sendJson(response, 400, { error: "Send one to one hundred artist names for Parallel influence search." });
+    return;
+  }
+  const artists = Array.from(new Map(rawArtists.map(function (name) {
+    const trimmed = name.trim();
+    return [normalizeArtistName(trimmed), trimmed];
+  }).filter(function (entry) { return entry[0]; }).map(function (entry) { return [entry[0], entry[1]]; })).values());
+  if (!artists.length) {
+    sendJson(response, 400, { error: "No artist names were provided." });
+    return;
+  }
+
+  const roster = artists.join("; ");
+  const angles = [
+    { label: "Artist interviews", objective: "Find documented influence or inspiration statements among these playlist artists. Prioritize direct interviews and musician comments. Artist roster: " + roster, search_queries: ["artist influence interview", "musician inspired by artist", "artist cites influences"] },
+    { label: "Music journalism", objective: "Find reputable music journalism documenting one playlist artist influencing or inspiring another. The source must name both artists and describe the relationship. Artist roster: " + roster, search_queries: ["music artist influence profile", "artists inspired by peers", "musician influence interview"] },
+    { label: "Artist biographies", objective: "Find reliable biographies or artist profiles that document influence between artists in this playlist. Exclude genre similarity, shared credits, collaborations, and covers. Artist roster: " + roster, search_queries: ["artist biography musical influences", "musician inspiration profile", "artist influenced by musician"] },
+    { label: "Recorded influences", objective: "Find explicit, source-backed statements about musical influence or inspiration between artists in this playlist, including which artist influenced which. Artist roster: " + roster, search_queries: ["musician names influence statement", "artist interview inspirations", "music influence documented"] },
+    { label: "Cross-artist influence", objective: "Search for reliable pages that explicitly connect two or more artists in this playlist through influence or inspiration. Do not treat shared genre or collaboration as influence. Artist roster: " + roster, search_queries: ["artists influence each other", "musician inspired by peers", "artist cites musical influence"] },
+  ];
+  const settled = await Promise.allSettled(angles.map(async function (angle) {
+    const upstream = await fetch("https://api.parallel.ai/v1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+      body: JSON.stringify({
+        objective: angle.objective,
+        search_queries: angle.search_queries,
+        mode: "fast",
+        advanced_settings: { max_results: 10 },
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!upstream.ok) {
+      if (upstream.status === 401 || upstream.status === 403) throw new Error("Parallel rejected the API key. Check PARALLEL_API_KEY in Render.");
+      if (upstream.status === 429) throw new Error("Parallel rate limit reached. Try again later.");
+      throw new Error("Parallel Search returned HTTP " + upstream.status + ".");
+    }
+    const result = await upstream.json();
+    const results = Array.isArray(result.results) ? result.results.map(function (item) {
+      let url = "";
+      try {
+        const parsed = new URL(item.url);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") url = parsed.href;
+      } catch {}
+      return {
+        title: item.title || url || "Untitled source",
+        url: url,
+        domain: (function () { try { return new URL(url).hostname; } catch { return ""; } })(),
+        description: Array.isArray(item.excerpts) ? item.excerpts.join("\n\n") : "",
+      };
+    }).filter(function (item) { return item.url; }) : [];
+    return { label: angle.label, query: angle.search_queries.join(" · "), results: results };
+  }));
+  const groups = settled.map(function (item, index) {
+    return item.status === "fulfilled"
+      ? item.value
+      : { label: angles[index].label, query: angles[index].search_queries.join(" · "), results: [], error: item.reason && item.reason.message || "Parallel Search failed." };
+  });
+  const failedSearchCount = groups.filter(function (group) { return Boolean(group.error); }).length;
+  if (failedSearchCount === groups.length) {
+    sendJson(response, 502, { error: groups[0].error || "All five Parallel Search requests failed." });
+    return;
+  }
+  sendJson(response, 200, {
+    groups: groups,
+    searchCount: angles.length,
+    failedSearchCount: failedSearchCount,
+    resultCount: groups.reduce(function (total, group) { return total + group.results.length; }, 0),
+    braveSearchCount: 0,
+    wikidataSearchCount: 0,
+    musicBrainzSearchCount: 0,
+    note: "Results are source leads. A map edge is shown only when an excerpt names both artists and explicitly mentions influence or inspiration.",
+  });
+}
+
 async function handleStructuredInfluences(request, response) {
   if (request.method !== "POST") {
     sendJson(response, 405, { error: "Use POST for structured influence research." });
@@ -438,6 +533,11 @@ const server = http.createServer(function (request, response) {
   } else if (pathname === "/api/research") {
     handleResearch(request, response).catch(function () {
       if (!response.headersSent) sendJson(response, 502, { error: "Research request could not be completed." });
+      else response.destroy();
+    });
+  } else if (pathname === "/api/parallel-influences") {
+    handleParallelInfluences(request, response).catch(function (error) {
+      if (!response.headersSent) sendJson(response, 502, { error: error && error.message || "Parallel influence search failed." });
       else response.destroy();
     });
   } else if (pathname === "/api/structured-influences") {
