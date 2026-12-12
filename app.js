@@ -400,6 +400,202 @@ async function readPlaylistFile(file) {
   return { name: "", songs: parsePlaylistTsv(text) };
 }
 
+function sharedMetadataConnections(songs) {
+  const edges = [];
+  const fields = [
+    ["artist", "Shared artist"],
+    ["composer", "Shared composer"],
+    ["album", "Shared album"],
+  ];
+  fields.forEach(function (field) {
+    const groups = new Map();
+    songs.forEach(function (song, index) {
+      const value = String(song[field[0]] || "").trim();
+      const key = normalized(value);
+      if (!key) return;
+      const group = groups.get(key) || { value: value, indices: [] };
+      group.indices.push(index);
+      groups.set(key, group);
+    });
+    groups.forEach(function (group) {
+      for (let left = 0; left < group.indices.length; left += 1) {
+        for (let right = left + 1; right < group.indices.length; right += 1) {
+          edges.push({
+            type: "metadata",
+            leftIndex: group.indices[left],
+            rightIndex: group.indices[right],
+            kind: field[1],
+            value: group.value,
+          });
+        }
+      }
+    });
+  });
+  return edges;
+}
+
+function playlistRelationshipKind(text) {
+  const value = String(text || "").toLowerCase();
+  if (/interpolat/.test(value)) return "Interpolation";
+  if (/sampl/.test(value)) return "Sampling";
+  if (/cover version|covered by|cover of|cover song|covers/.test(value)) return "Cover relationship";
+  if (/influenc|inspired by|inspiration/.test(value)) return "Influence / inspiration";
+  if (/co[- ]?writ|songwriter|written by|wrote the song/.test(value)) return "Shared songwriting";
+  if (/produc|produced by/.test(value)) return "Shared production";
+  if (/collaborat|performed together|worked together|recorded together|bandmate|band member/.test(value)) return "Collaboration";
+  return "";
+}
+
+function sourceMentionsTrack(text, song) {
+  const haystack = " " + normalized(text) + " ";
+  const title = normalized(song.title);
+  const artist = normalized(song.artist);
+  return title.length > 2 && artist.length > 2
+    && haystack.includes(" " + title + " ")
+    && haystack.includes(" " + artist + " ");
+}
+
+function playlistSourcedConnections(groups, songs) {
+  const edges = [];
+  (groups || []).forEach(function (group) {
+    const leftIndex = Number(group.songIndex);
+    const left = songs[leftIndex];
+    if (!left) return;
+    (group.results || []).forEach(function (source) {
+      const searchable = [source.title, source.description].join(" ");
+      const kind = playlistRelationshipKind(searchable);
+      if (!kind || !sourceMentionsTrack(searchable, left)) return;
+      let sourceUrl = "";
+      try {
+        const parsed = new URL(source.url);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") sourceUrl = parsed.href;
+      } catch {}
+      if (!sourceUrl) return;
+      songs.forEach(function (right, rightIndex) {
+        if (rightIndex === leftIndex || !sourceMentionsTrack(searchable, right)) return;
+        const pair = [leftIndex, rightIndex].sort(function (a, b) { return a - b; });
+        edges.push({
+          type: "source",
+          leftIndex: pair[0],
+          rightIndex: pair[1],
+          kind: kind,
+          note: source.description || source.title,
+          source: { title: source.title || source.url, url: sourceUrl, domain: source.domain || "" },
+        });
+      });
+    });
+  });
+  const unique = new Map();
+  edges.forEach(function (edge) {
+    const key = edge.leftIndex + ":" + edge.rightIndex + ":" + edge.source.url;
+    if (!unique.has(key)) unique.set(key, edge);
+  });
+  return Array.from(unique.values());
+}
+
+function playlistConnectionComponents(songs, edges) {
+  const parents = songs.map(function (_, index) { return index; });
+  function find(index) {
+    if (parents[index] !== index) parents[index] = find(parents[index]);
+    return parents[index];
+  }
+  edges.forEach(function (edge) {
+    const left = find(edge.leftIndex);
+    const right = find(edge.rightIndex);
+    if (left !== right) parents[left] = right;
+  });
+  const groups = new Map();
+  edges.forEach(function (edge) {
+    const root = find(edge.leftIndex);
+    const group = groups.get(root) || { indices: new Set(), edges: [] };
+    group.indices.add(edge.leftIndex);
+    group.indices.add(edge.rightIndex);
+    group.edges.push(edge);
+    groups.set(root, group);
+  });
+  const connected = new Set();
+  const components = Array.from(groups.values()).map(function (group) {
+    group.indices.forEach(function (index) { connected.add(index); });
+    return group;
+  }).sort(function (a, b) { return b.indices.size - a.indices.size; });
+  return { components: components, isolated: songs.map(function (_, index) { return index; }).filter(function (index) { return !connected.has(index); }) };
+}
+
+function renderPlaylistConnections() {
+  if (!importedPlaylist) return;
+  const songs = importedPlaylist.songs;
+  const edges = importedPlaylist.metadataConnections.concat(importedPlaylist.sourcedConnections);
+  const graph = playlistConnectionComponents(songs, edges);
+  const externalCount = importedPlaylist.sourcedConnections.length;
+  const connectedCount = songs.length - graph.isolated.length;
+  const searchButton = document.getElementById("research-playlist-connections");
+  const nextCount = Math.min(15, importedPlaylist.researchOrder.length - importedPlaylist.researchOffset);
+  searchButton.disabled = importedPlaylist.isResearching || nextCount <= 0;
+  searchButton.textContent = importedPlaylist.isResearching
+    ? "Searching this batch…"
+    : importedPlaylist.researchOffset === 0
+      ? "Find documented connections"
+      : nextCount > 0 ? "Search next " + nextCount + " songs" : "Playlist search complete";
+  const checked = importedPlaylist.researchedCount || 0;
+  document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
+    ? "Searching up to " + nextCount + " songs for documented influence, samples, interpolations, covers, songwriting, and collaborations…"
+    : checked
+      ? "Searched " + checked + " of " + songs.length + " songs · " + externalCount + " sourced links · " + (songs.length - connectedCount) + " songs with no mapped link yet."
+      : "Found " + importedPlaylist.metadataConnections.length + " shared-metadata links in the export · " + (songs.length - connectedCount) + " songs are currently unconnected.";
+  const componentHtml = graph.components.map(function (component, index) {
+    const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
+    const edgeHtml = component.edges.map(function (edge) {
+      const left = songs[edge.leftIndex];
+      const right = songs[edge.rightIndex];
+      const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(left.title) + '</b><small>' + escapeHtml(left.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(edge.kind) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(right.title) + '</b><small>' + escapeHtml(right.artist) + '</small></span></div>';
+      const evidence = edge.type === "source"
+        ? '<p class="playlist-edge-note">' + escapeHtml(edge.note) + '</p><a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Evidence: ' + escapeHtml(edge.source.title) + ' ↗</a><small class="playlist-edge-domain">' + escapeHtml(edge.source.domain) + '</small>'
+        : '<details class="playlist-edge-evidence"><summary>View evidence from imported file</summary><p>Both tracks list the same ' + escapeHtml(edge.kind.replace("Shared ", "").toLowerCase()) + ': <b>' + escapeHtml(edge.value) + '</b>.</p><small>Source: ' + escapeHtml(importedPlaylist.fileName) + '</small></details>';
+      return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
+    }).join("");
+    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">CONNECTED GROUP ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
+  }).join("");
+  const isolatedHtml = graph.isolated.length
+    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' unconnected song' + (graph.isolated.length === 1 ? "" : "s") + '</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
+    : '<p class="playlist-all-connected">Every imported song currently appears in a connected group.</p>';
+  document.getElementById("playlist-connection-map").innerHTML =
+    (componentHtml || '<div class="playlist-no-connections"><b>No supported links yet.</b><p>Shared genre or decade alone does not create an edge. Search for documented musical relationships to expand the map.</p></div>')
+    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Sourced relationship lead</span><span><i class="legend-metadata"></i> Shared export metadata</span></div>'
+    + isolatedHtml;
+}
+
+async function researchNextPlaylistBatch() {
+  if (!importedPlaylist || importedPlaylist.isResearching) return;
+  const start = importedPlaylist.researchOffset;
+  const indices = importedPlaylist.researchOrder.slice(start, start + 15);
+  if (!indices.length) return;
+  const batch = indices.map(function (index) {
+    const song = importedPlaylist.songs[index];
+    return { title: song.title, artist: song.artist, index: index };
+  });
+  importedPlaylist.isResearching = true;
+  renderPlaylistConnections();
+  try {
+    const response = await fetch("/api/playlist-connections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ songs: batch }),
+    });
+    const data = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(data.error || "Connection search failed (" + response.status + ").");
+    importedPlaylist.researchedCount += data.searchCount || batch.length;
+    importedPlaylist.researchOffset += data.searchCount || batch.length;
+    importedPlaylist.sourcedConnections = importedPlaylist.sourcedConnections.concat(playlistSourcedConnections(data.groups, importedPlaylist.songs));
+    renderPlaylistConnections();
+    renderPlaylistMap();
+  } catch (error) {
+    document.getElementById("playlist-connection-status").textContent = error.message || "Connection search could not be completed.";
+  } finally {
+    importedPlaylist.isResearching = false;
+    renderPlaylistConnections();
+  }
+}
+
 function playlistStats(songs) {
   const genres = new Map();
   const decades = new Map();
@@ -469,8 +665,16 @@ function renderPlaylistMap() {
   const genreSentence = topGenres.length ? "The most common genre labels are " + topGenres.join(", ") + "." : "The export has no genre labels.";
   const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
   const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
+  let connectionStory = "";
+  if (importedPlaylist && importedPlaylist.researchedCount > 0) {
+    const graph = playlistConnectionComponents(songs, importedPlaylist.metadataConnections.concat(importedPlaylist.sourcedConnections));
+    const linkedSources = importedPlaylist.sourcedConnections.length;
+    connectionStory = linkedSources
+      ? '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs. It found ' + linkedSources + ' sourced relationship leads involving ' + (songs.length - graph.isolated.length) + ' songs; ' + graph.isolated.length + ' songs have no mapped connection yet.</p>'
+      : '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and has not yet surfaced a source that clearly connects two tracks in this playlist. Unconnected songs stay visible without invented links.</p>';
+  }
   document.getElementById("playlist-story").innerHTML =
-    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">YOUR PLAYLIST STORY</span><h3>A wide-ranging collection with a clear center of gravity</h3><p>This export holds ' + songs.length + ' songs. ' + genreSentence + ' ' + rangeSentence + ' ' + repeatSentence + '</p><p>The map shows two kinds of continuity: sounds and eras that sit near one another, and artists you return to more than once. The breadth of the years and genre labels leaves room for both familiar favorites and newer discoveries.</p><p class="playlist-method-note">This story is generated from the export’s titles, artists, genre labels, and years. It does not infer your personality or claim undocumented influence links.</p></article>';
+    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">YOUR PLAYLIST STORY</span><h3>A wide-ranging collection with a clear center of gravity</h3><p>This export holds ' + songs.length + ' songs. ' + genreSentence + ' ' + rangeSentence + ' ' + repeatSentence + '</p>' + connectionStory + '<p>The map shows two kinds of continuity: sounds and eras that sit near one another, and artists you return to more than once. The breadth of the years and genre labels leaves room for both familiar favorites and newer discoveries.</p><p class="playlist-method-note">This story is generated from the export’s titles, artists, genre labels, and years, plus any sourced track links you choose to research. It does not infer your personality or claim undocumented influence links.</p></article>';
 }
 
 function updatePlaylistSelection() {
@@ -510,7 +714,7 @@ function selectPlaylistView(view) {
     tab.classList.toggle("active", active);
     tab.setAttribute("aria-selected", String(active));
   });
-  ["map", "story", "songs"].forEach(function (name) {
+  ["map", "story", "songs", "connections"].forEach(function (name) {
     document.getElementById("playlist-" + name).hidden = name !== view;
   });
 }
@@ -523,6 +727,12 @@ async function importPlaylistFile(file) {
       name: parsed.name || file.name.replace(/\.(txt|xml)$/i, ""),
       fileName: file.name,
       songs: parsed.songs,
+      metadataConnections: sharedMetadataConnections(parsed.songs),
+      sourcedConnections: [],
+      researchedCount: 0,
+      researchOffset: 0,
+      researchOrder: parsed.songs.map(function (_, index) { return index; }),
+      isResearching: false,
     };
     playlistSelected.clear();
     document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>mapped by sound and era.</em>';
@@ -532,6 +742,7 @@ async function importPlaylistFile(file) {
     demoResult.hidden = true;
     renderPlaylistMap();
     renderPlaylistSongs();
+    renderPlaylistConnections();
     selectPlaylistView("map");
     document.getElementById("playlist-results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
@@ -550,6 +761,7 @@ document.getElementById("playlist-file-input").addEventListener("change", functi
 document.querySelectorAll(".playlist-tab").forEach(function (button) {
   button.addEventListener("click", function () { selectPlaylistView(button.dataset.playlistView); });
 });
+document.getElementById("research-playlist-connections").addEventListener("click", researchNextPlaylistBatch);
 document.getElementById("playlist-songs").addEventListener("change", function (event) {
   const checkbox = event.target.closest("[data-playlist-song]");
   if (!checkbox) return;
