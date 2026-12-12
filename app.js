@@ -856,7 +856,7 @@ function renderPlaylistAudioMap() {
     artistCounts.set(key, (artistCounts.get(key) || 0) + 1);
   });
   const energyScale = importedPlaylist.audioFeatureScale || "auto";
-  const options = [["auto", "Auto detect (0–1 or 0–100)"], ["1", "0–1"], ["10", "0–10"], ["100", "0–100"]]
+  const options = [["auto", "Auto detect (0–1, 0–10, or 0–100)"], ["1", "0–1"], ["10", "0–10"], ["100", "0–100"]]
     .map(function (entry) { return '<option value="' + entry[0] + '"' + (energyScale === entry[0] ? " selected" : "") + ">" + entry[1] + "</option>"; }).join("");
   const toolbar = '<div class="audio-map-toolbar"><div><span class="eyebrow small-eyebrow">AUDIO FEATURES</span><h3>Tempo × energy</h3><p>Bubble area scales with how often that artist appears; dashed rings group repeat artists. Color shows the export’s genre label.</p></div><div class="audio-map-actions"><label class="audio-scale-control">Energy scale<select id="playlist-energy-scale">' + options + '</select></label><button id="download-audio-template" class="secondary-button" type="button">Download CSV template</button><button id="import-audio-features" class="primary-button" type="button">Import BPM + energy CSV</button><input id="audio-feature-file-input" type="file" accept=".csv,text/csv" hidden></div></div>';
   const status = features.length
