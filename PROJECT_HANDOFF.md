@@ -94,3 +94,11 @@ Updated 2026-12-11 ET.
 - Production UI loads the updated structured-source workflow. No artist lookup was submitted during this verification, and no user playlist was uploaded or transmitted. Next user test: re-import the playlist, open Influence map, and click “Check Wikidata + MusicBrainz.”
 - Relevant commits: server.js endpoint 72361d0e55d3b2613a751f1e77ec78ba86770001; corrected route syntax 00284f902d987bfc67283fe3eba922ee5de3465a; app.js UI 480695be24776ab07f08721088b0dc11eb65814e, source/timing polish 85b9d396ed47edaf76d370f3465c5bb5dad96b50 and ab2d84a9c9603d99e4c1e19e627e629d9edae25b; index.html 72a4974e902172daab8381f1b0142f2498a5e9b2.
 - Render deploy dep-dcekajavcj2c73chlss0 succeeded at 2026-12-12 13:00 UTC from source commit 00284f902d987bfc67283fe3eba922ee5de3465a. Render logs confirmed the Node service started on port 10000.
+
+
+## Structured lookup pilot run — 2026-12-12
+- Re-imported the supplied Apple Music text export into a fresh production page after confirming an already-open browser tab was still showing stale pre-deploy UI. The import contained 70 tracks and 61 unique artist names.
+- Ran the new Wikidata + MusicBrainz action against that playlist. The production UI reports “Checked 20 of 61 unique artists · 0 cited artist-influence links · 0 Brave searches.” No Brave requests were made and the Brave pilot counter was not consumed.
+- No cited influence edge was produced, so the graph correctly remains empty rather than treating shared artists or metadata as influence. The 20/61 figure is the app’s current result label; confirm its precise meaning before using it as a MusicBrainz match-rate metric.
+- The result indicates that this strict, cited Wikidata route has sparse coverage for this playlist. It cannot establish that the artists or recordings have no influence relationships; track-level relations and uncited claims are outside this first pass.
+- Fresh production page verified the updated structured-source interface and completed result. The older browser tab showed stale copy; the new tab is on https://my-music-dna-api.onrender.com/?structured-check=20261212. No changes were made to the existing Brave search flow or daily limit.
