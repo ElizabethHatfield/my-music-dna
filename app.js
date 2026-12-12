@@ -568,10 +568,10 @@ function renderPlaylistConnections() {
   const searchButton = document.getElementById("research-playlist-connections");
   searchButton.disabled = importedPlaylist.isResearching || Boolean(importedPlaylist.researchComplete);
   searchButton.textContent = importedPlaylist.isResearching
-    ? "Searching with Parallel…"
+    ? "Searching influence sources…"
     : importedPlaylist.researchComplete
-      ? "Parallel search complete"
-      : "Search with Parallel AI";
+      ? "Influence search complete"
+      : "Search influence sources";
   const artistCount = importedPlaylist.uniqueArtistCount || new Set(songs.map(function (song) { return normalized(song.artist); }).filter(Boolean)).size;
   const parallelCount = importedPlaylist.parallelSearchCount || 0;
   const failureCount = importedPlaylist.failedSearchCount || 0;
@@ -605,8 +605,8 @@ function renderPlaylistConnections() {
     return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">ARTIST INFLUENCE LEAD ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
   }).join("");
   const isolatedHtml = graph.isolated.length
-    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs without a Parallel influence source lead</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
-    : '<p class="playlist-all-connected">Every imported song currently appears in a Parallel source lead.</p>';
+    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs without a sourced influence link</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
+    : '<p class="playlist-all-connected">Every imported song currently appears in a sourced influence link.</p>';
   const metadataEdges = importedPlaylist.metadataConnections.map(function (edge) {
     return '<li><b>' + escapeHtml(songs[edge.leftIndex].title) + '</b> ↔ <b>' + escapeHtml(songs[edge.rightIndex].title) + '</b><small>' + escapeHtml(edge.kind) + ': ' + escapeHtml(edge.value) + ' · ' + escapeHtml(importedPlaylist.fileName) + '</small></li>';
   }).join("");
@@ -614,9 +614,9 @@ function renderPlaylistConnections() {
     ? '<details class="playlist-metadata-context"><summary>Shared metadata context · ' + importedPlaylist.metadataConnections.length + ' pairs (not influence evidence)</summary><ul>' + metadataEdges + '</ul></details>'
     : "";
   document.getElementById("playlist-connection-map").innerHTML =
-    (componentHtml || '<div class="playlist-no-connections"><b>No influence source leads found yet.</b><p>Parallel Search looks for pages about influence or inspiration. The map shows a lead only when the same source excerpt names both playlist artists and mentions influence or inspiration. A missing result does not mean no connection exists.</p></div>')
-    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Parallel source lead · song nodes represent tracks by the named artists.</span></div>'
-    + (importedPlaylist.researchComplete && !influenceCount ? '<p class="playlist-method-note">No Parallel result excerpt clearly connected two playlist artists with influence or inspiration wording. This does not prove that no influence exists; search coverage is limited.</p>' : "")
+    (componentHtml || '<div class="playlist-no-connections"><b>No influence source leads found yet.</b><p>Common Chord returns saved human-reviewed influence links. Exa, Tavily and Parallel Search look for additional source leads. A web lead appears only when its excerpt names both artists and describes influence or inspiration. A missing result does not mean no connection exists.</p></div>')
+    + '<div class="playlist-connection-legend"><span><i class="legend-source"></i> Sourced influence evidence · song nodes represent tracks by the named artists.</span></div>'
+    + (importedPlaylist.researchComplete && !influenceCount ? '<p class="playlist-method-note">No returned source clearly connected two playlist artists with influence or inspiration wording. This does not prove that no influence exists; search coverage is limited.</p>' : "")
     + isolatedHtml + metadataContext;
 }
 
@@ -682,7 +682,7 @@ async function researchPlaylistInfluences() {
   renderPlaylistConnections();
   try {
     const response = await fetch("/api/parallel-influences", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ artists: uniqueArtists })
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ artists: uniqueArtists, songs: importedPlaylist.songs.map(function (song) { return { title: String(song.title || "").trim(), artist: String(song.artist || "").trim() }; }) })
     });
     const data = await response.json().catch(function () { return {}; });
     if (!response.ok) throw new Error(data.error || "Search failed (" + response.status + ").");
