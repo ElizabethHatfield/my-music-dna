@@ -440,7 +440,12 @@ const server = http.createServer(function (request, response) {
       if (!response.headersSent) sendJson(response, 502, { error: "Research request could not be completed." });
       else response.destroy();
     });
-  } else if (pathname === "/api/structured-influences") {\n    handleStructuredInfluences(request, response).catch(function (error) {\n      if (!response.headersSent) sendJson(response, 502, { error: error && error.message || "Structured influence lookup failed." });\n      else response.destroy();\n    });\n  } else if (pathname === "/api/playlist-connections") {
+  } else if (pathname === "/api/structured-influences") {
+    handleStructuredInfluences(request, response).catch(function (error) {
+      if (!response.headersSent) sendJson(response, 502, { error: error && error.message || "Structured influence lookup failed." });
+      else response.destroy();
+    });
+  } else if (pathname === "/api/playlist-connections") {
     handlePlaylistConnections(request, response).catch(function () {
       if (!response.headersSent) sendJson(response, 502, { error: "Playlist connection search could not be completed." });
       else response.destroy();
