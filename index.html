@@ -87,17 +87,19 @@
             <div><div class="eyebrow small-eyebrow"><span class="eyebrow-dot"></span> PLAYLIST MAP</div><h2 id="playlist-map-title">Your playlist,<br /><em>mapped by sound and era.</em></h2></div>
             <button id="edit-playlist" class="secondary-button" type="button">← Edit playlist</button>
           </div>
-          <div class="research-explainer"><b>This map uses the metadata in your export.</b><span>Genre, era, and repeat-artist clusters come from your export. The full file stays in this browser. In the Influence map, five Parallel Search requests receive unique artist names from your playlist. The full export and song titles stay in this browser. The map displays source leads only when an excerpt names both artists and mentions influence or inspiration. No Brave, Wikidata, or MusicBrainz calls are used.</span></div>
+          <div class="research-explainer"><b>Your export stays in this browser.</b><span>Overview, story, song list, and tempo + energy chart are generated locally from playlist metadata and any optional BPM + energy CSV you import. For influence research, the app sends song title/artist pairs to Common Chord for saved reviewed links, and unique artist names to Exa, Tavily, and Parallel. Those searches use provider accounts and may count toward their limits or charges. The full export and audio files are not uploaded.</span></div>
           <div class="research-tabs" role="tablist" aria-label="Playlist map views">
             <button class="research-tab playlist-tab active" data-playlist-view="map" role="tab" aria-selected="true">Overview</button>
             <button class="research-tab playlist-tab" data-playlist-view="story" role="tab" aria-selected="false">Story</button>
             <button class="research-tab playlist-tab" data-playlist-view="songs" role="tab" aria-selected="false">Songs</button>
             <button class="research-tab playlist-tab" data-playlist-view="connections" role="tab" aria-selected="false">Influence map</button>
+            <button class="research-tab playlist-tab" data-playlist-view="audio" role="tab" aria-selected="false">Tempo + energy</button>
           </div>
           <p id="playlist-status" class="research-status" role="status"></p>
           <div id="playlist-map" class="dynamic-panel playlist-panel"></div>
           <div id="playlist-story" class="dynamic-panel playlist-panel" hidden></div>
           <div id="playlist-songs" class="dynamic-panel playlist-panel" hidden></div>
+          <div id="playlist-audio" class="dynamic-panel playlist-panel" hidden></div>
           <div id="playlist-connections" class="dynamic-panel playlist-panel" hidden>
             <div class="playlist-connection-research">
               <div><span class="eyebrow small-eyebrow">INFLUENCE MAP</span><h3>Trace the influences</h3><p>This map shows sourced influence and inspiration links only. Shared artists, composers, producers, and albums stay in separate context; those overlaps do not count as influence evidence.</p><p class="playlist-connection-privacy">Common Chord checks saved, human-reviewed influence links using the playlist’s song titles and artists; it starts no new research. Exa, Tavily and five capped Parallel Fast requests then search for additional leads using unique artist names only. The full export stays in this browser. Free sources and Brave are not used.</p></div>
