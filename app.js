@@ -580,7 +580,7 @@ function renderPlaylistConnections() {
       ? importedPlaylist.lastSearchError
       : importedPlaylist.researchComplete
         ? "Checked " + matchedCount + " of " + artistCount + " unique artists · " + influenceCount + " cited artist-influence links · 0 Brave searches."
-        : "No structured influence lookup has run yet · " + songs.length + " songs ready.";
+        : "No structured lookup has run yet · " + artistCount + " unique artists across " + songs.length + " songs. MusicBrainz lookup is paced at one request per second, so the first pass may take about " + Math.ceil(artistCount / 60) + " minute(s). No Brave searches will be used.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
