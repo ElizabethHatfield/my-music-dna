@@ -157,3 +157,9 @@ Updated 2026-12-11 ET.
 - No external audio analysis, Spotify/Apple API audio lookup, playlist influence search, or new paid provider call was made as part of this change.
 - Commits: index.html 750b10a9f66284038da5405e26dd6c192ebfc318; styles.css ddf9e67518e226c652a051f4443e48bc899ed744; app.js e3f990d3240c3b023c1e194863be5bedc395fceb.
 - Live Render deploy: dep-dcesqdlg1s2s738k920g, succeeded at 2026-12-12 22:40:16 UTC from commit e3f990d3240c3b023c1e194863be5bedc395fceb.
+### Follow-up deployment verification — 2026-12-12
+- Live browser review found a startup error: the audio-feature CSV input is created only after a playlist import, but its change listener was attached during initial page load. This prevented subsequent page handlers, including playlist import, from registering. Changed to a delegated change listener on the permanent audio panel (commit 1a13a46aba4e606bfee6a75621f0194f2ba89e0b).
+- Clarified the auto-detect label to include all accepted scales, including 0–10 (commit 40773438b707fe6c126270679a574785c01e50ad).
+- Final Render deployment dep-dcest74s728c73bghc1g is live from commit 40773438b707fe6c126270679a574785c01e50ad (succeeded 2026-12-12 22:46:11 UTC).
+- Browser confirmed the supplied 70-track export imports, the Story and Tempo + energy tabs render, and the chart provides the expected empty state and CSV controls. No JavaScript app.js errors appeared after the correction. No influence search, audio analysis, or external provider call was run during this verification.
+- Current chart remains empty until measured BPM/energy values are imported. The Influence map remains empty until the user explicitly runs its potentially billable search.
