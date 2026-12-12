@@ -386,7 +386,7 @@ function parseApplePlist(text) {
   };
 }
 
-async async function readPlaylistFile(file) {
+async function readPlaylistFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let text;
   if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
