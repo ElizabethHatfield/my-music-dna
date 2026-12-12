@@ -58,3 +58,12 @@ Updated 2026-12-11 ET.
 - Apple documentation: MusicKit JS library access and user authorization are documented in Apple's MusicKit on the Web sample and Apple Music API authentication guides. Apple requires a signed ES256 developer token; the implementation uses an origin claim and short expiry.
 - Commits: index.html 0ce43cf2b638014eadc7ae28f0522e2f95cbcf25; app.js 9e33bfa904de303b9d207231a819cec3124973d4; server.js 003a68db6f1ff761c204921a083695d454b70396; styles.css fb5514e74e1596bd9a119ac57414d6261d9361c4.
 - No Apple sign-in or library access was attempted because the Apple Developer credentials have not been configured.
+
+
+## Full playlist import and metadata map — 2026-12-12
+- Added an Apple Music export importer for tab-separated `.txt` exports (including UTF-16) and Apple playlist `.xml` exports.
+- The imported file is parsed in the browser and is not posted to the My Music DNA server. It renders a full-playlist map from supplied genre, year, and artist metadata, a deterministic story, a repeat-artist view, and a track directory with YouTube search links.
+- Map groups are explicitly labeled as metadata-based neighborhoods, not influence or historical-relation claims. Importing a playlist does not trigger Brave searches and does not require Apple Music credentials.
+- The track directory allows selection of 3–5 songs for the existing Brave-backed sourced research flow. That flow only receives the selected song names after the user clicks Research selected songs; existing request and daily search limits remain in force.
+- The attached `Our 1st playlist.txt` has 70 tracks and is not stored in the repository or preloaded into the public app. The user can import the same file in the browser to view its map and story.
+- No live web research or Brave request was made as part of playlist import implementation.
