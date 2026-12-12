@@ -69,6 +69,6 @@ Updated 2026-12-11 ET.
 - No live web research or Brave request was made as part of playlist import implementation.
 
 
-## Playlist import runtime fix — 2026-12-12
-- Live browser inspection showed the export importer was present in the UI but did not run because the new parser block caused a JavaScript parse error before event handlers could initialize.
-- Corrected the parser declaration in app.js (commit 5cb59fd71c50a8c82d06bfc3c8d913b33333323a). The previous intermediate commit accidentally duplicated the async modifier; it should not be deployed. The corrected commit is pending deployment and a live 70-track import check.
+## Playlist import fixes — 2026-12-12
+- Live browser inspection exposed two importer defects: an async declaration syntax error, and an Apple Music text export using CR-only line endings while the TSV parser only split on LF.
+- Corrected the async declaration and made TSV parsing handle CR, LF, and CRLF (app.js commit 1abd733b3adb489e06ca02e78ef495f6ca08b853). A live 70-track import check is pending.
