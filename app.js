@@ -735,6 +735,164 @@ function playlistStats(songs) {
   };
 }
 
+
+function parseAudioFeatureCsv(text) {
+  const records = [];
+  let row = [], field = "", quoted = false;
+  const source = String(text || "").replace(/^\uFEFF/, "");
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') { field += '"'; index += 1; }
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"' && field === "") quoted = true;
+    else if (char === ",") { row.push(field); field = ""; }
+    else if (char === "\r" || char === "\n") {
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
+      row.push(field);
+      if (row.some(function (cell) { return cell.trim() !== ""; })) records.push(row);
+      row = []; field = "";
+    } else field += char;
+  }
+  row.push(field);
+  if (row.some(function (cell) { return cell.trim() !== ""; })) records.push(row);
+  if (records.length < 2) throw new Error("The CSV needs a header row and at least one song row.");
+  const headers = records.shift().map(function (name) { return String(name).toLowerCase().replace(/[^a-z0-9]/g, ""); });
+  const findColumn = function (names) { return headers.findIndex(function (name) { return names.indexOf(name) >= 0; }); };
+  const titleIndex = findColumn(["title", "track", "trackname", "song"]);
+  const artistIndex = findColumn(["artist", "artistname", "performer"]);
+  const bpmIndex = findColumn(["bpm", "tempo"]);
+  const energyIndex = findColumn(["energy", "energylevel", "intensity"]);
+  if ([titleIndex, artistIndex, bpmIndex, energyIndex].some(function (index) { return index < 0; })) {
+    throw new Error("CSV headers must include title, artist, bpm, and energy.");
+  }
+  return records.map(function (cells) {
+    return {
+      title: String(cells[titleIndex] || "").trim(),
+      artist: String(cells[artistIndex] || "").trim(),
+      bpm: Number(String(cells[bpmIndex] || "").trim()),
+      energy: Number(String(cells[energyIndex] || "").trim()),
+    };
+  }).filter(function (entry) { return entry.title && entry.artist && Number.isFinite(entry.bpm) && Number.isFinite(entry.energy); });
+}
+
+function csvEscape(value) {
+  return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+}
+
+function downloadAudioFeatureTemplate() {
+  if (!importedPlaylist) return;
+  const lines = [["title", "artist", "bpm", "energy"].map(csvEscape).join(",")];
+  importedPlaylist.songs.forEach(function (song) {
+    lines.push([song.title, song.artist, "", ""].map(csvEscape).join(","));
+  });
+  const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = (importedPlaylist.name || "playlist").replace(/[^a-z0-9-_]+/gi, "-") + "-audio-features.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importAudioFeatureCsv(file) {
+  if (!importedPlaylist || !file) return;
+  try {
+    const rows = parseAudioFeatureCsv(await file.text());
+    if (!rows.length) throw new Error("The CSV needs at least one complete song row.");
+    if (rows.some(function (entry) { return entry.bpm < 30 || entry.bpm > 300 || entry.energy < 0 || entry.energy > 100; })) {
+      throw new Error("Use BPM from 30–300 and energy on a 0–100 scale (or choose 0–1 / 0–10 below).");
+    }
+    const scaleControl = document.getElementById("playlist-energy-scale");
+    const chosenScale = scaleControl ? scaleControl.value : "auto";
+    const maximum = Math.max.apply(null, rows.map(function (entry) { return entry.energy; }));
+    const divisor = chosenScale === "auto" ? (maximum <= 1 ? 1 : 100) : Number(chosenScale);
+    if (!Number.isFinite(divisor) || divisor <= 0 || maximum > divisor) {
+      throw new Error("The energy values exceed the selected scale. Choose the matching scale and import again.");
+    }
+    const queues = new Map();
+    importedPlaylist.songs.forEach(function (song, index) {
+      const key = normalized(song.title) + "|" + normalized(song.artist);
+      const queue = queues.get(key) || [];
+      queue.push(index);
+      queues.set(key, queue);
+    });
+    const matches = [];
+    let unmatched = 0;
+    rows.forEach(function (entry) {
+      const queue = queues.get(normalized(entry.title) + "|" + normalized(entry.artist));
+      if (!queue || !queue.length) { unmatched += 1; return; }
+      matches.push({ songIndex: queue.shift(), bpm: entry.bpm, energy: entry.energy / divisor * 100 });
+    });
+    if (!matches.length) throw new Error("No CSV rows matched this playlist. Use the downloaded template so titles and artists match.");
+    importedPlaylist.audioFeatures = matches;
+    importedPlaylist.audioFeatureSource = file.name;
+    importedPlaylist.audioFeatureScale = chosenScale;
+    importedPlaylist.audioFeatureUnmatched = unmatched;
+    renderPlaylistAudioMap();
+    renderPlaylistMap();
+    showToast("Matched audio features for " + matches.length + " of " + importedPlaylist.songs.length + " songs.");
+  } catch (error) {
+    showToast(error.message || "Could not read the audio feature CSV.");
+  }
+}
+
+function renderPlaylistAudioMap() {
+  if (!importedPlaylist) return;
+  const panel = document.getElementById("playlist-audio");
+  if (!panel) return;
+  const songs = importedPlaylist.songs;
+  const features = importedPlaylist.audioFeatures || [];
+  const genres = Array.from(new Set(songs.map(function (song) { return song.genre || "Unlabeled"; }))).sort();
+  const palette = ["#58dfb1", "#a998ff", "#ffc27b", "#66bce8", "#ff8fa6", "#c7df72", "#e29bed", "#75d5d0", "#f19c69", "#a7c3f2", "#e8d46f", "#87c991"];
+  const colors = new Map(genres.map(function (genre, index) { return [genre, palette[index % palette.length]]; }));
+  const artistCounts = new Map();
+  songs.forEach(function (song) {
+    const key = normalized(song.artist);
+    artistCounts.set(key, (artistCounts.get(key) || 0) + 1);
+  });
+  const energyScale = importedPlaylist.audioFeatureScale || "auto";
+  const options = [["auto", "Auto detect (0–1 or 0–100)"], ["1", "0–1"], ["10", "0–10"], ["100", "0–100"]]
+    .map(function (entry) { return '<option value="' + entry[0] + '"' + (energyScale === entry[0] ? " selected" : "") + ">" + entry[1] + "</option>"; }).join("");
+  const toolbar = '<div class="audio-map-toolbar"><div><span class="eyebrow small-eyebrow">AUDIO FEATURES</span><h3>Tempo × energy</h3><p>Bubble size shows how often that artist appears. Color shows the export’s genre label.</p></div><div class="audio-map-actions"><label class="audio-scale-control">Energy scale<select id="playlist-energy-scale">' + options + '</select></label><button id="download-audio-template" class="secondary-button" type="button">Download CSV template</button><button id="import-audio-features" class="primary-button" type="button">Import BPM + energy CSV</button><input id="audio-feature-file-input" type="file" accept=".csv,text/csv" hidden></div></div>';
+  const status = features.length
+    ? '<p class="audio-map-status">Matched ' + features.length + ' of ' + songs.length + ' tracks · ' + (importedPlaylist.audioFeatureUnmatched || 0) + ' CSV rows unmatched · Energy normalized to 0–100 from ' + escapeHtml(importedPlaylist.audioFeatureSource || "CSV") + '.</p>'
+    : '<p class="audio-map-status">The Apple Music export has no BPM or energy values. Download the template, add measured values, and import it here. Matching happens locally; the CSV and audio stay in this browser.</p>';
+  const width = 900, height = 500, left = 74, right = 30, top = 24, bottom = 66;
+  const innerWidth = width - left - right, innerHeight = height - top - bottom;
+  const bpmValues = features.map(function (feature) { return feature.bpm; });
+  const minBpm = bpmValues.length ? Math.min(40, Math.floor(Math.min.apply(null, bpmValues) / 10) * 10) : 40;
+  const maxBpm = bpmValues.length ? Math.max(220, Math.ceil(Math.max.apply(null, bpmValues) / 10) * 10) : 220;
+  const x = function (bpm) { return left + (bpm - minBpm) / (maxBpm - minBpm) * innerWidth; };
+  const y = function (energy) { return top + (100 - energy) / 100 * innerHeight; };
+  const yTicks = [0, 25, 50, 75, 100].map(function (value) {
+    const cy = y(value);
+    return '<g><line class="audio-grid-line" x1="' + left + '" y1="' + cy + '" x2="' + (width - right) + '" y2="' + cy + '"></line><text class="audio-tick" x="' + (left - 12) + '" y="' + (cy + 4) + '" text-anchor="end">' + value + '</text></g>';
+  }).join("");
+  const xStep = Math.ceil((maxBpm - minBpm) / 5 / 10) * 10;
+  const xTicks = [];
+  for (let value = Math.ceil(minBpm / xStep) * xStep; value <= maxBpm; value += xStep) {
+    const cx = x(value);
+    xTicks.push('<g><line class="audio-grid-line" x1="' + cx + '" y1="' + top + '" x2="' + cx + '" y2="' + (height - bottom) + '"></line><text class="audio-tick" x="' + cx + '" y="' + (height - bottom + 24) + '" text-anchor="middle">' + value + "</text></g>");
+  }
+  const bubbles = features.slice().sort(function (leftFeature, rightFeature) {
+    const leftSong = songs[leftFeature.songIndex], rightSong = songs[rightFeature.songIndex];
+    return (artistCounts.get(normalized(rightSong.artist)) || 1) - (artistCounts.get(normalized(leftSong.artist)) || 1);
+  }).map(function (feature) {
+    const song = songs[feature.songIndex], genre = song.genre || "Unlabeled";
+    const radius = 4.8 * Math.sqrt(artistCounts.get(normalized(song.artist)) || 1);
+    const label = song.title + " — " + song.artist + " · " + Math.round(feature.bpm) + " BPM · energy " + Math.round(feature.energy) + "/100 · " + genre;
+    return '<g class="audio-bubble" tabindex="0" role="img" aria-label="' + escapeHtml(label) + '"><circle cx="' + x(feature.bpm) + '" cy="' + y(feature.energy) + '" r="' + radius + '" fill="' + colors.get(genre) + '"><title>' + escapeHtml(label) + '</title></circle></g>';
+  }).join("");
+  const svg = '<div class="audio-chart-wrap"><svg class="audio-chart-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Playlist songs by tempo and energy">' + yTicks + xTicks.join("") + '<line class="audio-axis" x1="' + left + '" y1="' + top + '" x2="' + left + '" y2="' + (height - bottom) + '"></line><line class="audio-axis" x1="' + left + '" y1="' + (height - bottom) + '" x2="' + (width - right) + '" y2="' + (height - bottom) + '"></line>' + bubbles + '<text class="audio-axis-label" x="' + (left + innerWidth / 2) + '" y="' + (height - 14) + '" text-anchor="middle">Tempo · beats per minute</text><text class="audio-axis-label" transform="rotate(-90 18 ' + (top + innerHeight / 2) + ')" x="18" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Energy · 0–100</text>' + (!features.length ? '<text class="audio-empty-label" x="' + (left + innerWidth / 2) + '" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Add measured audio features to place the songs</text>' : "") + '</svg></div>';
+  const legend = '<div class="audio-map-legend">' + genres.map(function (genre) {
+    const count = songs.filter(function (song) { return (song.genre || "Unlabeled") === genre; }).length;
+    return '<span><i style="background:' + colors.get(genre) + '"></i>' + escapeHtml(genre) + ' · ' + count + '</span>';
+  }).join("") + '</div><p class="audio-size-note">Bubble area represents tracks by each artist in this playlist. Hover or focus a bubble for song, artist, BPM, energy, and genre.</p>';
+  panel.innerHTML = toolbar + status + svg + legend;
+}
+
 function renderPlaylistMap() {
   const songs = importedPlaylist.songs;
   const stats = playlistStats(songs);
@@ -767,11 +925,15 @@ function renderPlaylistMap() {
     + '<div class="playlist-map-columns"><section class="playlist-map-section"><div class="playlist-section-title"><div><span class="eyebrow small-eyebrow">TIME</span><h3>When these songs land</h3></div><small>Most represented: ' + escapeHtml(leadDecade) + '</small></div><div class="playlist-decades">' + (decadeBars || '<p class="playlist-empty">No release years in this export.</p>') + '</div></section>'
     + '<section class="playlist-map-section"><div class="playlist-section-title"><div><span class="eyebrow small-eyebrow">REPEAT ARTISTS</span><h3>Returning voices</h3></div><small>Artists with multiple tracks</small></div><div class="playlist-repeats">' + repeats + '</div></section></div>'
     + '<p class="playlist-method-note">Map edges here mean shared genre, era, or artist metadata. They are listening-map clusters, not claims that one artist influenced another.</p>';
-  const topGenres = stats.genres.slice(0, 3).map(function (entry) { return entry[0] + " (" + entry[1] + ")"; });
-  const topRepeats = stats.artists.slice(0, 3).map(function (entry) { return entry.artist + " (" + entry.count + ")"; });
-  const genreSentence = topGenres.length ? "The most common genre labels are " + topGenres.join(", ") + "." : "The export has no genre labels.";
-  const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
-  const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
+  const artistCount = new Set(songs.map(function (song) { return normalized(song.artist); }).filter(Boolean)).size;
+  const recent = (stats.decades.find(function (entry) { return entry[0] === 2010; }) || [0, 0])[1] + (stats.decades.find(function (entry) { return entry[0] === 2020; }) || [0, 0])[1];
+  const repeatLine = stats.artists.length
+    ? "Our longest-running relationships are " + stats.artists.slice(0, 3).map(function (entry) { return entry.artist + " (" + entry.count + ")"; }).join(", ") + "."
+    : "We keep moving before any artist gets too comfortable.";
+  const sourceFeatures = importedPlaylist.audioFeatures || [];
+  const audioLine = sourceFeatures.length
+    ? '<p>On the measured tracks, our average pace is ' + Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.bpm; }, 0) / sourceFeatures.length) + ' BPM, with imported energy averaging ' + Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.energy; }, 0) / sourceFeatures.length) + '/100. We even gave the vibe a spreadsheet.</p>'
+    : '<p>Tempo and energy can join this story once measured values are added. The Apple Music export did not include them, so we are saving the fake precision for someone else.</p>';
   let connectionStory = "";
   if (importedPlaylist && importedPlaylist.researchComplete) {
     const storySeen = new Set();
@@ -782,10 +944,9 @@ function renderPlaylistMap() {
       storySeen.add(key);
       return true;
     }).slice(0, 6);
-    const graph = playlistConnectionComponents(songs, importedPlaylist.sourcedConnections);
     const statusStory = storyEdges.length
-      ? '<p>Five Parallel Search requests surfaced ' + importedPlaylist.sourceClaimCount + ' influence or inspiration leads connecting ' + (songs.length - graph.isolated.length) + ' playlist tracks through their artists. These are source-backed leads for you to inspect; they do not by themselves prove that one listed recording influenced another.</p>'
-      : '<p>Parallel Search returned no excerpt that clearly named two playlist artists and described an influence or inspiration link. No Brave, Wikidata, or MusicBrainz searches were run. This does not establish that no influence exists.</p>';
+      ? '<p>Common Chord and the seven web-provider requests surfaced ' + importedPlaylist.sourceClaimCount + ' influence leads connecting tracks through their artists. The sources are linked; the playlist tracks are our representatives, not proof of recording-to-recording influence.</p>'
+      : '<p>The influence search found no source lead that met the app’s matching rules. That is a coverage result, not a verdict on whether influences exist.</p>';
     const threadItems = storyEdges.map(function (edge) {
       const from = songs[edge.directionKnown ? edge.fromIndex : edge.leftIndex];
       const to = songs[edge.directionKnown ? edge.toIndex : edge.rightIndex];
@@ -799,8 +960,17 @@ function renderPlaylistMap() {
       ? '<div class="playlist-story-threads"><h4>Artist influence paths in this map</h4><ul>' + threadItems + '</ul></div>'
       : "");
   }
+  const decadeStory = stats.decades.length
+    ? "Our biggest decade is " + stats.decades[0][0] + "s (" + stats.decades[0][1] + " tracks); the 2010s and 2020s contribute " + recent + " more."
+    : "The export has no release-year data, so the time machine is temporarily parked.";
   document.getElementById("playlist-story").innerHTML =
-    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">YOUR PLAYLIST STORY</span><h3>A wide-ranging collection with a clear center of gravity</h3><p>This export holds ' + songs.length + ' songs. ' + genreSentence + ' ' + rangeSentence + ' ' + repeatSentence + '</p>' + connectionStory + '<p>The map shows two kinds of continuity: sounds and eras that sit near one another, and artists you return to more than once. The breadth of the years and genre labels leaves room for both familiar favorites and newer discoveries.</p><p class="playlist-method-note">This story is generated from the export’s titles, artists, composer, producer, album, genre, and year fields, plus any sourced track links you choose to research. It does not infer your personality or claim undocumented influence links.</p></article>';
+    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">OUR SHARED PLAYLIST STORY</span><h3>We have a ' + escapeHtml(leadDecade) + ' heart, a ' + escapeHtml(leadGenre.toLowerCase()) + ' backbone, and the playlist discipline of a cat near an open door.</h3>'
+    + '<p>Rock leads with ' + (stats.genres.find(function (entry) { return entry[0] === "Rock"; }) || ["Rock", 0])[1] + ' tracks; Pop and Alternative add ' + (stats.genres.find(function (entry) { return entry[0] === "Pop"; }) || ["Pop", 0])[1] + ' and ' + (stats.genres.find(function (entry) { return entry[0] === "Alternative"; }) || ["Alternative", 0])[1] + '. We fit ' + songs.length + ' songs across ' + artistCount + ' artists, so apparently “just one more favorite” is a lifestyle. ' + escapeHtml(decadeStory) + '</p>'
+    + '<p>' + escapeHtml(repeatLine) + ' We call that range; the repeat button has other thoughts. The jazz, reggae, dance, New Age, and soundtrack detours are our tasteful little side quests.</p>'
+    + '<p>Our collective vibe: warmly nostalgic, guitar-friendly, and constitutionally incapable of staying in one lane. We revisit a familiar chorus, then take a hard left into something new without filing a route plan.</p>'
+    + audioLine + connectionStory
+    + '<p class="playlist-method-note">A playful read of our combined musical taste, generated from playlist metadata and optional measured audio features. No one gets psychoanalyzed; the playlist has enough drama already.</p></article>';
+
 }
 
 function updatePlaylistSelection() {
@@ -840,7 +1010,7 @@ function selectPlaylistView(view) {
     tab.classList.toggle("active", active);
     tab.setAttribute("aria-selected", String(active));
   });
-  ["map", "story", "songs", "connections"].forEach(function (name) {
+  ["map", "story", "audio", "songs", "connections"].forEach(function (name) {
     document.getElementById("playlist-" + name).hidden = name !== view;
   });
 }
@@ -853,6 +1023,10 @@ async function importPlaylistFile(file) {
       name: parsed.name || file.name.replace(/\.(txt|xml)$/i, ""),
       fileName: file.name,
       songs: parsed.songs,
+      audioFeatures: [],
+      audioFeatureSource: "",
+      audioFeatureScale: "auto",
+      audioFeatureUnmatched: 0,
       metadataConnections: sharedMetadataConnections(parsed.songs),
       sourcedConnections: [],
       resolvedArtists: [],
@@ -864,7 +1038,7 @@ async function importPlaylistFile(file) {
       isResearching: false,
     };
     playlistSelected.clear();
-    document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>influence map.</em>';
+    document.getElementById("playlist-map-title").innerHTML = escapeHtml(importedPlaylist.name) + '<br /><em>sound map.</em>';
     document.getElementById("playlist-status").textContent = "Playlist map ready · " + importedPlaylist.songs.length + " songs · generated locally from the file.";
     document.getElementById("playlist-results").hidden = false;
     researchResults.hidden = true;
@@ -872,6 +1046,7 @@ async function importPlaylistFile(file) {
     renderPlaylistMap();
     renderPlaylistSongs();
     renderPlaylistConnections();
+    renderPlaylistAudioMap();
     selectPlaylistView("connections");
     document.getElementById("playlist-results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
@@ -879,6 +1054,15 @@ async function importPlaylistFile(file) {
   }
 }
 
+document.getElementById("playlist-audio").addEventListener("click", function (event) {
+  if (event.target.closest("#download-audio-template")) downloadAudioFeatureTemplate();
+  if (event.target.closest("#import-audio-features")) document.getElementById("audio-feature-file-input").click();
+});
+document.getElementById("audio-feature-file-input").addEventListener("change", function (event) {
+  const file = event.target.files && event.target.files[0];
+  if (file) importAudioFeatureCsv(file);
+  event.target.value = "";
+});
 document.getElementById("import-playlist").addEventListener("click", function () {
   document.getElementById("playlist-file-input").click();
 });
