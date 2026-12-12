@@ -576,12 +576,12 @@ function renderPlaylistConnections() {
   const parallelCount = importedPlaylist.parallelSearchCount || 0;
   const failureCount = importedPlaylist.failedSearchCount || 0;
   document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
-    ? "Searching " + artistCount + " playlist artists in five capped Parallel Fast requests. No Brave, Wikidata, or MusicBrainz calls will be used."
+    ? "Searching " + artistCount + " playlist artists with Exa, Tavily and five capped Parallel Fast requests. Free sources and Brave are not used."
     : importedPlaylist.lastSearchError
       ? importedPlaylist.lastSearchError
       : importedPlaylist.researchComplete
-        ? parallelCount + " Parallel searches · " + influenceCount + " influence source leads · " + failureCount + " failed · 0 Brave searches."
-        : "Ready to search " + artistCount + " unique artists across " + songs.length + " songs in five Parallel Fast requests (up to 10 results each). Estimated search cost: about $0.005 at the published Fast rate, before credits. No Brave, Wikidata, or MusicBrainz calls.";
+        ? "Exa, Tavily, Parallel (" + parallelCount + " requests) · " + influenceCount + " influence source leads · " + failureCount + " failed · 0 Brave searches."
+        : "Search " + artistCount + " unique artists across " + songs.length + " songs with Exa, Tavily and five capped Parallel Fast requests. Provider usage may incur charges. No free-source or Brave searches.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
@@ -675,48 +675,22 @@ async function researchPlaylistInfluences() {
   importedPlaylist.uniqueArtistCount = uniqueArtists.length;
   renderPlaylistConnections();
   try {
-    const body = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ artists: uniqueArtists }) };
-    const freeResponse = await fetch("/api/structured-influences", body);
-    const freeData = await freeResponse.json().catch(function () { return {}; });
-    if (!freeResponse.ok) throw new Error(freeData.error || "Free influence lookup failed.");
-    const freeEdges = [];
-    (freeData.connections || []).forEach(function (connection) {
-      const influencer = (freeData.resolvedArtists || []).find(function (artist) { return artist.id === connection.influencerMBID; });
-      const subject = (freeData.resolvedArtists || []).find(function (artist) { return artist.id === connection.subjectMBID; });
-      const influencerName = influencer && influencer.inputName || connection.influencerLabel;
-      const subjectName = subject && subject.inputName || connection.subjectLabel;
-      const fromIndex = importedPlaylist.songs.findIndex(function (song) { return normalized(song.artist) === normalized(influencerName); });
-      const toIndex = importedPlaylist.songs.findIndex(function (song) { return normalized(song.artist) === normalized(subjectName); });
-      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
-      freeEdges.push({
-        leftIndex: Math.min(fromIndex, toIndex), rightIndex: Math.max(fromIndex, toIndex),
-        fromIndex: fromIndex, toIndex: toIndex, directionKnown: true,
-        kind: "Wikidata influence statement",
-        influencerArtist: influencerName, subjectArtist: subjectName,
-        note: influencerName + " is listed as influencing " + subjectName + ".",
-        source: { title: "Wikidata influence statement", url: connection.evidenceURL, domain: "wikidata.org", wikidataURL: connection.wikidataURL, influencerMusicBrainzURL: connection.influencerMusicBrainzURL, subjectMusicBrainzURL: connection.subjectMusicBrainzURL }
-      });
+    const response = await fetch("/api/parallel-influences", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ artists: uniqueArtists })
     });
-    importedPlaylist.structuredSearchCount = 1;
-    importedPlaylist.structuredMatchedArtistCount = freeData.matchedArtistCount || 0;
-    importedPlaylist.freeSourceConnections = freeEdges;
-    let parallelData = { groups: [], searchCount: 0, failedSearchCount: 0, resultCount: 0 };
-    if (!freeEdges.length) {
-      const response = await fetch("/api/parallel-influences", body);
-      parallelData = await response.json().catch(function () { return {}; });
-      if (!response.ok) throw new Error(parallelData.error || "Parallel Search failed (" + response.status + ").");
-    }
-    importedPlaylist.parallelSearchCount = parallelData.searchCount || 0;
-    importedPlaylist.failedSearchCount = parallelData.failedSearchCount || 0;
-    importedPlaylist.sourceResultCount = parallelData.resultCount || 0;
-    const parallelEdges = freeEdges.length ? [] : playlistParallelConnections(parallelData, importedPlaylist.songs);
-    importedPlaylist.sourcedConnections = freeEdges.concat(parallelEdges);
+    const data = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(data.error || "Search failed (" + response.status + ").");
+    importedPlaylist.parallelSearchCount = data.searchCount || 0;
+    importedPlaylist.providerCounts = data.providerCounts || {};
+    importedPlaylist.failedSearchCount = data.failedSearchCount || 0;
+    importedPlaylist.sourceResultCount = data.resultCount || 0;
+    importedPlaylist.sourcedConnections = playlistParallelConnections(data, importedPlaylist.songs);
     importedPlaylist.sourceClaimCount = importedPlaylist.sourcedConnections.length;
     importedPlaylist.researchComplete = true;
     renderPlaylistConnections();
     renderPlaylistMap();
   } catch (error) {
-    importedPlaylist.lastSearchError = error.message || "Influence lookup could not be completed.";
+    importedPlaylist.lastSearchError = error.message || "Influence search could not be completed.";
   } finally {
     importedPlaylist.isResearching = false;
     renderPlaylistConnections();
