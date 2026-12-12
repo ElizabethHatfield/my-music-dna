@@ -1106,7 +1106,8 @@ document.getElementById("playlist-audio").addEventListener("click", function (ev
   if (event.target.closest("#download-audio-template")) downloadAudioFeatureTemplate();
   if (event.target.closest("#import-audio-features")) document.getElementById("audio-feature-file-input").click();
 });
-document.getElementById("audio-feature-file-input").addEventListener("change", function (event) {
+document.getElementById("playlist-audio").addEventListener("change", function (event) {
+  if (!event.target.matches("#audio-feature-file-input")) return;
   const file = event.target.files && event.target.files[0];
   if (file) importAudioFeatureCsv(file);
   event.target.value = "";
