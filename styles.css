@@ -149,3 +149,63 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 .apple-picker-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:14px;color:#aab1ab;font-size:11px}
 .apple-picker-footer .primary-button{padding:11px 16px}
 @media(max-width:650px){.song-source-actions{justify-content:flex-start}.apple-picker{padding:15px}.apple-picker-footer{align-items:stretch;flex-direction:column}.apple-picker-footer .primary-button{width:100%}}
+
+
+/* Full Apple Music playlist map */
+.playlist-import-button{background:#252829}
+.playlist-import-hint{margin:2px 0 14px 2px;color:#8f9992;font-size:11px;line-height:1.5}
+.playlist-results{padding-bottom:28px}
+.playlist-panel{padding-top:15px}
+.playlist-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:5px 0 25px}
+.playlist-stat-grid article{display:grid;gap:5px;padding:16px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:#191c1e}
+.playlist-stat-grid b{color:#f4f4f4;font:700 22px Manrope,sans-serif;overflow-wrap:anywhere}
+.playlist-stat-grid span{color:#9ca59e;font-size:11px}
+.playlist-map-section{padding:18px;border:1px solid rgba(255,255,255,.1);border-radius:15px;background:#171a1b;margin-bottom:14px}
+.playlist-section-title{display:flex;justify-content:space-between;align-items:end;gap:14px;margin-bottom:15px}
+.playlist-section-title h3{margin:7px 0 0;color:#f2f2f2;font-size:19px}
+.playlist-section-title>small{color:#8e9891;font-size:10px;text-align:right}
+.playlist-cluster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.playlist-cluster{min-width:0;padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:11px;background:#1e2122}
+.playlist-cluster-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.playlist-cluster-head h3{margin:0;color:#e9f4e4;font-size:15px;letter-spacing:-.02em}
+.playlist-cluster-head span{padding:4px 7px;border-radius:999px;background:rgba(0,207,109,.1);color:#98ebb9;font-size:10px;white-space:nowrap}
+.playlist-cluster ul{display:grid;gap:8px;margin:13px 0 0;padding:0;list-style:none}
+.playlist-cluster li{display:grid;gap:3px}
+.playlist-cluster li b{color:#e8e9e7;font-size:12px;line-height:1.35}
+.playlist-cluster li small{color:#929b95;font-size:10px}
+.playlist-more{margin:12px 0 0;color:#9ba59d;font-size:10px}
+.playlist-map-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.playlist-decades{display:grid;gap:11px}
+.playlist-decade{display:grid;grid-template-columns:42px minmax(0,1fr) 22px;gap:9px;align-items:center;color:#aab1ab;font-size:11px}
+.playlist-decade>b{text-align:right;color:#e7e8e5;font-size:11px}
+.playlist-bar{height:7px;border-radius:99px;background:#2b3030;overflow:hidden}
+.playlist-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#00c86b,#b4f075)}
+.playlist-repeats{display:grid;gap:7px}
+.playlist-repeat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:9px;background:#1d2021}
+.playlist-repeat>b{color:#eee;font-size:12px}
+.playlist-repeat>span{color:#9de5b7;font-size:10px}
+.playlist-repeat>small{grid-column:1/-1;color:#9aa29d;font-size:10px;line-height:1.45}
+.playlist-method-note{margin:15px 2px 0;color:#8d9690;font-size:11px;line-height:1.55}
+.playlist-story-card{max-width:840px;margin:4px auto;padding:27px;border:1px solid rgba(255,255,255,.11);border-radius:15px;background:linear-gradient(135deg,#191d1b,#171a1b)}
+.playlist-story-card h3{margin:11px 0 15px;color:#f1f3ee;font:650 25px Manrope,sans-serif;letter-spacing:-.035em}
+.playlist-story-card p{color:#c1c8c2;font-size:14px;line-height:1.7}
+.playlist-story-card .playlist-method-note{margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:11px}
+.playlist-songs-toolbar,.playlist-songs-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 15px;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:#191c1e;color:#9ea7a0;font-size:11px}
+.playlist-songs-toolbar p,.playlist-songs-footer p{margin:0;line-height:1.5}
+.playlist-songs-list{display:grid;max-height:560px;overflow:auto;margin:10px 0;border:1px solid rgba(255,255,255,.1);border-radius:12px}
+.playlist-song-row{display:grid;grid-template-columns:17px 28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 13px;background:#181b1c;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer}
+.playlist-song-row:last-child{border-bottom:0}
+.playlist-song-row:hover{background:#202424}
+.playlist-song-row>input{accent-color:#00cf6d}
+.playlist-song-index{color:#68726c;font-size:10px}
+.playlist-song-info{display:grid;gap:3px;min-width:0}
+.playlist-song-info b{color:#eee;font-size:12px;line-height:1.35}
+.playlist-song-info small{color:#939c96;font-size:10px}
+.playlist-song-row>a{color:#9ee6b8;text-decoration:none;font-size:10px}
+.playlist-song-row>a:hover{text-decoration:underline}
+.playlist-songs-footer{justify-content:flex-end}
+.playlist-songs-footer p{margin-right:auto}
+.playlist-songs-footer .primary-button{padding:10px 14px}
+.playlist-empty{margin:0;color:#9ca49e;font-size:11px}
+@media(max-width:760px){.playlist-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.playlist-map-columns{grid-template-columns:1fr}.playlist-cluster-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.playlist-import-hint{margin-top:7px}.playlist-section-title{align-items:flex-start;flex-direction:column}.playlist-section-title>small{text-align:left}.playlist-songs-toolbar,.playlist-songs-footer{align-items:stretch;flex-direction:column}.playlist-songs-footer p{margin-right:0}.playlist-songs-footer .primary-button{width:100%}.playlist-song-row{grid-template-columns:16px 22px minmax(0,1fr) auto;gap:7px;padding:9px}.playlist-story-card{padding:19px}.playlist-story-card h3{font-size:21px}}
