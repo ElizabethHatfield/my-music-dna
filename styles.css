@@ -252,3 +252,12 @@ h1 { font-size: clamp(42px, 5.2vw, 69px); line-height: 1.08; margin: 24px 0 22px
 .playlist-no-connections{padding:22px;border:1px dashed rgba(255,255,255,.16);border-radius:12px;color:#e7ebe7}
 .playlist-no-connections p,.playlist-all-connected{color:#939e96;font-size:11px;line-height:1.6}
 @media(max-width:650px){.playlist-connection-research{grid-template-columns:1fr;padding:16px}.playlist-connection-research .primary-button{width:100%}.playlist-connection-component{padding:12px}.playlist-edge-endpoints{grid-template-columns:minmax(0,1fr) minmax(86px,auto) minmax(0,1fr);gap:5px}.playlist-edge-link{font-size:8px;gap:3px}.playlist-edge-node b{font-size:10px}.playlist-unconnected>div{grid-template-columns:1fr}}
+
+
+.playlist-story-threads{margin:14px 0;padding:13px;border:1px solid rgba(255,255,255,.09);border-radius:11px;background:#151819}
+.playlist-story-threads h4{margin:0 0 8px;color:#e8eee9;font-size:12px}
+.playlist-story-threads ul{display:grid;gap:8px;margin:0;padding-left:17px}
+.playlist-story-threads li{color:#b6c0b8;font-size:11px;line-height:1.55}
+.playlist-story-threads li b{color:#eff2ee}
+.playlist-story-threads a{color:#9ee6b8;text-decoration:none}
+.playlist-story-threads a:hover{text-decoration:underline}
