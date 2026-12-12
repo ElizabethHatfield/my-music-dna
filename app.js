@@ -596,7 +596,8 @@ function renderPlaylistConnections() {
         : '<p class="playlist-edge-note">' + escapeHtml(edge.note || "") + '</p>';
       const sourceLinks = '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Cited source: ' + escapeHtml(edge.source.title) + ' ↗</a>'
         + (edge.source.wikidataURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.wikidataURL) + '" target="_blank" rel="noopener noreferrer">Wikidata claim ↗</a>' : "")
-        + (edge.source.influencerMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.influencerMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">MusicBrainz artist records ↗</a>' : "");
+        + (edge.source.influencerMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.influencerMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">Influencing artist · MusicBrainz ↗</a>' : "")
+        + (edge.source.subjectMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.subjectMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">Influenced artist · MusicBrainz ↗</a>' : "");
       const evidence = artistNote + sourceLinks + '<small class="playlist-edge-domain">' + escapeHtml(edge.source.domain || "") + '</small>';
       return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
     }).join("");
@@ -658,6 +659,7 @@ function playlistStructuredConnections(data, songs) {
           domain: sourceDomain(sourceURL),
           wikidataURL: connection.wikidataURL,
           influencerMusicBrainzURL: connection.influencerMusicBrainzURL,
+          subjectMusicBrainzURL: connection.subjectMusicBrainzURL,
         },
       });
     }
@@ -773,7 +775,13 @@ function renderPlaylistMap() {
   const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
   let connectionStory = "";
   if (importedPlaylist && importedPlaylist.researchComplete) {
-    const storyEdges = importedPlaylist.sourcedConnections.slice(0, 6);
+    const storySeen = new Set();
+    const storyEdges = importedPlaylist.sourcedConnections.filter(function (edge) {
+      const key = edge.influencerArtist + "|" + edge.subjectArtist + "|" + edge.source.url;
+      if (storySeen.has(key)) return false;
+      storySeen.add(key);
+      return true;
+    }).slice(0, 6);
     const graph = playlistConnectionComponents(songs, importedPlaylist.sourcedConnections);
     const statusStory = storyEdges.length
       ? '<p>Structured lookups matched ' + importedPlaylist.matchedArtistCount + ' of ' + importedPlaylist.uniqueArtistCount + ' unique artists and found ' + importedPlaylist.sourceClaimCount + ' cited artist-level influence claims, connecting ' + (songs.length - graph.isolated.length) + ' playlist tracks. These claims describe influence between artists, not proof that one listed recording influenced another.</p>'
