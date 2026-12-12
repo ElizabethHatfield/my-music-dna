@@ -454,7 +454,7 @@ function playlistResearchOrder(songs, edges) {
 }
 
 function playlistRelationshipKind(text) {
-  return /influenc|inspired by|inspiration from|influence from|influence on/.test(String(text || "").toLowerCase())
+  return /influenc|inspir/.test(String(text || "").toLowerCase())
     ? "Influence / inspiration" : "";
 }
 
@@ -590,7 +590,7 @@ function renderPlaylistConnections() {
       const from = songs[fromIndex];
       const to = songs[toIndex];
       const marker = edge.directionKnown ? "→" : "↔";
-      const directionLabel = edge.directionKnown ? "Influence direction from source" : "Influence link · direction unclear";
+      const directionLabel = edge.directionKnown ? "Influence" : "Direction unclear";
       const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(from.title) + '</b><small>' + escapeHtml(from.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(marker + " " + directionLabel) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(to.title) + '</b><small>' + escapeHtml(to.artist) + '</small></span></div>';
       const evidence = '<p class="playlist-edge-note">' + escapeHtml(edge.note) + '</p><a class="playlist-edge-source" href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">Evidence: ' + escapeHtml(edge.source.title) + ' ↗</a><small class="playlist-edge-domain">' + escapeHtml(edge.source.domain) + '</small>';
       return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
@@ -719,7 +719,7 @@ function renderPlaylistMap() {
     const storyEdges = importedPlaylist.sourcedConnections.slice(0, 6);
     const graph = playlistConnectionComponents(songs, importedPlaylist.sourcedConnections);
     const statusStory = storyEdges.length
-      ? '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and surfaced ' + storyEdges.length + ' sourced influence links involving ' + (songs.length - graph.isolated.length) + ' songs. ' + graph.isolated.length + ' have no sourced influence link yet.</p>'
+      ? '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and surfaced ' + importedPlaylist.sourcedConnections.length + ' sourced influence links involving ' + (songs.length - graph.isolated.length) + ' songs. ' + graph.isolated.length + ' have no sourced influence link yet.</p>'
       : '<p>Influence searches checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and did not find a source that clearly connects two tracks as influence or inspiration. Those songs remain unconnected in the influence map.</p>';
     const threadItems = storyEdges.map(function (edge) {
       const from = songs[edge.directionKnown ? edge.fromIndex : edge.leftIndex];
