@@ -316,7 +316,10 @@ function parsePlaylistTsv(text) {
       else field += character;
     } else if (character === '"' && field.length === 0) quoted = true;
     else if (character === "\t") { row.push(field); field = ""; }
-    else if (character === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else if (character === "\n" || character === "\r") {
+      row.push(field); rows.push(row); row = []; field = "";
+      if (character === "\r" && text[index + 1] === "\n") index += 1;
+    }
     else if (character !== "\r") field += character;
   }
   if (field.length || row.length) { row.push(field); rows.push(row); }
