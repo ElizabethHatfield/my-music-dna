@@ -53,6 +53,164 @@ function buildQueries(songs) {
   return queries.slice(0, MAX_SEARCHES_PER_REQUEST);
 }
 
+const MUSICBRAINZ_API = "https://musicbrainz.org/ws/2";
+const WIKIDATA_QUERY_API = "https://query.wikidata.org/sparql";
+const MUSICBRAINZ_USER_AGENT = "MyMusicDNA/1.0 (https://my-music-dna-api.onrender.com)";
+const musicBrainzArtistCache = new Map();
+let musicBrainzRequestQueue = Promise.resolve();
+let musicBrainzLastRequestAt = 0;
+
+function normalizeArtistName(value) {
+  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function musicBrainzSearchArtist(name) {
+  const cacheKey = normalizeArtistName(name);
+  if (musicBrainzArtistCache.has(cacheKey)) return musicBrainzArtistCache.get(cacheKey);
+  const task = musicBrainzRequestQueue.then(async function () {
+    const delay = Math.max(0, 1100 - (Date.now() - musicBrainzLastRequestAt));
+    if (delay) await new Promise(function (resolve) { setTimeout(resolve, delay); });
+    musicBrainzLastRequestAt = Date.now();
+    const escaped = String(name).replace(/(["\\])/g, "\\\\$1");
+    const url = MUSICBRAINZ_API + "/artist/?query=" + encodeURIComponent('artist:"' + escaped + '"') + "&fmt=json&limit=10";
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json", "User-Agent": MUSICBRAINZ_USER_AGENT },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error("MusicBrainz returned HTTP " + response.status + ".");
+    const data = await response.json();
+    const exact = (Array.isArray(data.artists) ? data.artists : []).filter(function (artist) {
+      return normalizeArtistName(artist.name) === cacheKey && /^[0-9a-f-]{36}$/i.test(artist.id || "");
+    });
+    const unique = Array.from(new Map(exact.map(function (artist) { return [artist.id, artist]; })).values());
+    const result = unique.length === 1
+      ? { status: "matched", inputName: name, id: unique[0].id, name: unique[0].name, disambiguation: unique[0].disambiguation || "" }
+      : { status: unique.length > 1 ? "ambiguous" : "not-found", inputName: name };
+    musicBrainzArtistCache.set(cacheKey, Promise.resolve(result));
+    return result;
+  });
+  musicBrainzRequestQueue = task.catch(function () {});
+  musicBrainzArtistCache.set(cacheKey, task.catch(function (error) {
+    musicBrainzArtistCache.delete(cacheKey);
+    throw error;
+  }));
+  return musicBrainzArtistCache.get(cacheKey);
+}
+
+function wikidataInfluenceQuery(mbids) {
+  const values = mbids.map(function (id) { return '"' + id + '"'; }).join(" ");
+  return [
+    "SELECT DISTINCT ?subjectMBID ?subjectLabel ?subject ?influencerMBID ?influencerLabel ?influencer ?evidenceURL WHERE {",
+    "  VALUES ?subjectMBID { " + values + " }",
+    "  ?subject wdt:P434 ?subjectMBID ; rdfs:label ?subjectLabel ; p:P737 ?claim .",
+    '  FILTER(LANG(?subjectLabel) = "en")',
+    "  ?claim ps:P737 ?influencer ; prov:wasDerivedFrom/pr:P854 ?evidenceURL .",
+    "  ?influencer wdt:P434 ?influencerMBID ; rdfs:label ?influencerLabel .",
+    '  FILTER(LANG(?influencerLabel) = "en")',
+    '  FILTER(STRSTARTS(STR(?evidenceURL), "https://") || STRSTARTS(STR(?evidenceURL), "http://"))',
+    "}",
+  ].join("\\n");
+}
+
+async function handleStructuredInfluences(request, response) {
+  if (request.method !== "POST") {
+    sendJson(response, 405, { error: "Use POST for structured influence research." });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readJson(request);
+  } catch (error) {
+    sendJson(response, 400, { error: error.message === "Request is too large." ? error.message : "Request body must be valid JSON." });
+    return;
+  }
+  const rawArtists = payload && payload.artists;
+  if (!Array.isArray(rawArtists) || rawArtists.length < 1 || rawArtists.length > 100
+    || rawArtists.some(function (name) { return typeof name !== "string" || !name.trim() || name.length > 200; })) {
+    sendJson(response, 400, { error: "Send one to one hundred artist names for structured influence lookup." });
+    return;
+  }
+  const unique = Array.from(new Map(rawArtists.map(function (name) {
+    const trimmed = name.trim();
+    return [normalizeArtistName(trimmed), trimmed];
+  }).filter(function (entry) { return entry[0]; }).map(function (entry) { return [entry[0], entry[1]]; })).values());
+  if (!unique.length) {
+    sendJson(response, 400, { error: "No artist names were provided." });
+    return;
+  }
+
+  const settled = await Promise.allSettled(unique.map(musicBrainzSearchArtist));
+  const resolvedArtists = settled.map(function (item, index) {
+    return item.status === "fulfilled"
+      ? item.value
+      : { status: "lookup-error", inputName: unique[index], error: item.reason && item.reason.message || "MusicBrainz lookup failed." };
+  });
+  const matched = resolvedArtists.filter(function (artist) { return artist.status === "matched"; });
+  const mbids = Array.from(new Set(matched.map(function (artist) { return artist.id; })));
+  if (!mbids.length) {
+    sendJson(response, 200, {
+      resolvedArtists: resolvedArtists,
+      connections: [],
+      matchedArtistCount: 0,
+      uniqueArtistCount: unique.length,
+      wikidataStatementCount: 0,
+      braveSearchCount: 0,
+      note: "MusicBrainz could not resolve a unique artist record for this list, so no influence edges were inferred.",
+    });
+    return;
+  }
+
+  const sparql = wikidataInfluenceQuery(mbids);
+  const wdResponse = await fetch(WIKIDATA_QUERY_API, {
+    method: "POST",
+    headers: {
+      "Accept": "application/sparql-results+json",
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      "User-Agent": MUSICBRAINZ_USER_AGENT,
+    },
+    body: new URLSearchParams({ query: sparql }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!wdResponse.ok) throw new Error("Wikidata returned HTTP " + wdResponse.status + ".");
+  const wdData = await wdResponse.json();
+  const bindings = wdData && wdData.results && Array.isArray(wdData.results.bindings) ? wdData.results.bindings : [];
+  const playlistMbids = new Set(mbids);
+  const connections = [];
+  const seen = new Set();
+  bindings.forEach(function (row) {
+    const subjectMBID = row.subjectMBID && row.subjectMBID.value;
+    const influencerMBID = row.influencerMBID && row.influencerMBID.value;
+    const sourceURL = row.evidenceURL && row.evidenceURL.value;
+    if (!playlistMbids.has(subjectMBID) || !playlistMbids.has(influencerMBID) || subjectMBID === influencerMBID || !sourceURL) return;
+    const key = [subjectMBID, influencerMBID, sourceURL].join("|");
+    if (seen.has(key)) return;
+    seen.add(key);
+    const subjectQid = row.subject && row.subject.value.split("/").pop();
+    const influencerQid = row.influencer && row.influencer.value.split("/").pop();
+    connections.push({
+      subjectMBID: subjectMBID,
+      subjectLabel: row.subjectLabel && row.subjectLabel.value || "",
+      subjectQid: subjectQid || "",
+      influencerMBID: influencerMBID,
+      influencerLabel: row.influencerLabel && row.influencerLabel.value || "",
+      influencerQid: influencerQid || "",
+      evidenceURL: sourceURL,
+      wikidataURL: subjectQid ? "https://www.wikidata.org/wiki/" + subjectQid + "#P737" : "",
+      subjectMusicBrainzURL: "https://musicbrainz.org/artist/" + subjectMBID,
+      influencerMusicBrainzURL: "https://musicbrainz.org/artist/" + influencerMBID,
+    });
+  });
+  sendJson(response, 200, {
+    resolvedArtists: resolvedArtists,
+    connections: connections,
+    matchedArtistCount: matched.length,
+    uniqueArtistCount: unique.length,
+    wikidataStatementCount: connections.length,
+    braveSearchCount: 0,
+    note: "Edges represent cited artist-level Wikidata influence statements. They do not establish that a specific recording influenced another.",
+  });
+}
+
 async function handlePlaylistConnections(request, response) {
   if (request.method !== "POST") {
     sendJson(response, 405, { error: "Use POST for playlist connection research." });
@@ -282,7 +440,7 @@ const server = http.createServer(function (request, response) {
       if (!response.headersSent) sendJson(response, 502, { error: "Research request could not be completed." });
       else response.destroy();
     });
-  } else if (pathname === "/api/playlist-connections") {
+  } else if (pathname === "/api/structured-influences") {\n    handleStructuredInfluences(request, response).catch(function (error) {\n      if (!response.headersSent) sendJson(response, 502, { error: error && error.message || "Structured influence lookup failed." });\n      else response.destroy();\n    });\n  } else if (pathname === "/api/playlist-connections") {
     handlePlaylistConnections(request, response).catch(function () {
       if (!response.headersSent) sendJson(response, 502, { error: "Playlist connection search could not be completed." });
       else response.destroy();
