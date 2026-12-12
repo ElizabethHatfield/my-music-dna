@@ -580,7 +580,7 @@ function renderPlaylistConnections() {
     : importedPlaylist.lastSearchError
       ? importedPlaylist.lastSearchError
       : importedPlaylist.researchComplete
-        ? parallelCount + " Parallel searches · " + influenceCount + " source-backed influence leads · " + failureCount + " failed · 0 Brave searches."
+        ? parallelCount + " Parallel searches · " + influenceCount + " influence source leads · " + failureCount + " failed · 0 Brave searches."
         : "Ready to search " + artistCount + " unique artists across " + songs.length + " songs in five Parallel Fast requests (up to 10 results each). Estimated search cost: about $0.005 at the published Fast rate, before credits. No Brave, Wikidata, or MusicBrainz calls.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
@@ -625,30 +625,27 @@ function playlistParallelConnections(data, songs) {
     const name = String(song.artist || "").trim();
     return [normalized(name), { name: name, index: index }];
   }).filter(function (entry) { return entry[0] && entry[1].name.length > 2; }).map(function (entry) { return [entry[0], entry[1]]; })).values());
-  const edges = [];
-  const seen = new Set();
+  const edgesByPair = new Map();
   (data.groups || []).forEach(function (group) {
     (group.results || []).forEach(function (source) {
-      const excerpts = String(source.description || "");
-      const evidence = [source.title, excerpts].filter(Boolean).join(" ");
-      if (!/influenc|inspir/i.test(evidence) || !source.url) return;
-      const sentences = evidence.split(/(?<=[.!?])\s+/).filter(Boolean);
-      const pairSourceText = function (a, b) {
-        return sentences.find(function (sentence) {
-          return mentions(sentence, a.name) && mentions(sentence, b.name)
-            && /influenc|inspir/i.test(sentence)
-            && !/not\s+(?:been\s+)?influenc|did\s+not\s+influenc|never\s+influenc/i.test(sentence);
-        }) || "";
-      };
+      if (!source.url) return;
+      const segments = [source.title].concat(String(source.description || "").split(/[\r\n]+/))
+        .filter(Boolean)
+        .flatMap(function (segment) { return segment.split(/(?<=[.!?])\s+/).filter(Boolean); });
       for (let left = 0; left < artists.length; left += 1) {
         for (let right = left + 1; right < artists.length; right += 1) {
           const a = artists[left], b = artists[right];
-          const supportingText = pairSourceText(a, b);
+          const supportingText = segments.find(function (segment) {
+            return mentions(segment, a.name) && mentions(segment, b.name)
+              && /influenc|inspir/i.test(segment)
+              && !/not\s+(?:been\s+)?influenc|did\s+not\s+influenc|never\s+influenc/i.test(segment);
+          });
           if (!supportingText) continue;
-          const key = normalized(a.name) + "|" + normalized(b.name) + "|" + source.url;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          edges.push({
+          const key = [normalized(a.name), normalized(b.name)].sort().join("|");
+          const directness = /primary influence|key influence|strong influence|influenced by|inspired by/i.test(supportingText) ? 2 : 1;
+          const existing = edgesByPair.get(key);
+          if (existing && existing.directness >= directness) continue;
+          edgesByPair.set(key, {
             leftIndex: a.index,
             rightIndex: b.index,
             fromIndex: a.index,
@@ -656,13 +653,14 @@ function playlistParallelConnections(data, songs) {
             directionKnown: false,
             kind: "Parallel influence lead",
             note: supportingText,
+            directness: directness,
             source: { title: source.title || source.domain || "Parallel Search result", url: source.url, domain: source.domain || "" },
           });
         }
       }
     });
   });
-  return edges;
+  return Array.from(edgesByPair.values());
 }
 
 async function researchPlaylistInfluences() {
@@ -776,7 +774,8 @@ function renderPlaylistMap() {
   if (importedPlaylist && importedPlaylist.researchComplete) {
     const storySeen = new Set();
     const storyEdges = importedPlaylist.sourcedConnections.filter(function (edge) {
-      const key = edge.influencerArtist + "|" + edge.subjectArtist + "|" + edge.source.url;
+      const pairArtists = [normalized(songs[edge.leftIndex].artist), normalized(songs[edge.rightIndex].artist)].sort();
+      const key = pairArtists.join("|");
       if (storySeen.has(key)) return false;
       storySeen.add(key);
       return true;
