@@ -678,12 +678,26 @@ function renderPlaylistMap() {
   const repeatSentence = topRepeats.length ? "Returning artists give the list familiar anchors: " + topRepeats.join(", ") + "." : "The export has no repeated artists.";
   const rangeSentence = stats.years.length ? "The release years run from " + startYear + " to " + endYear + ", with " + leadDecade + " as the largest decade." : "";
   let connectionStory = "";
-  if (importedPlaylist && importedPlaylist.researchedCount > 0) {
+  if (importedPlaylist) {
+    const storyEdges = importedPlaylist.sourcedConnections.concat(importedPlaylist.metadataConnections).slice(0, 6);
     const graph = playlistConnectionComponents(songs, importedPlaylist.metadataConnections.concat(importedPlaylist.sourcedConnections));
     const linkedSources = importedPlaylist.sourcedConnections.length;
-    connectionStory = linkedSources
-      ? '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs. It found ' + linkedSources + ' sourced relationship leads involving ' + (songs.length - graph.isolated.length) + ' songs; ' + graph.isolated.length + ' songs have no mapped connection yet.</p>'
-      : '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and has not yet surfaced a source that clearly connects two tracks in this playlist. Unconnected songs stay visible without invented links.</p>';
+    const statusStory = importedPlaylist.researchedCount > 0
+      ? linkedSources
+        ? '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs. It found ' + linkedSources + ' sourced relationship leads involving ' + (songs.length - graph.isolated.length) + ' songs; ' + graph.isolated.length + ' songs have no mapped connection yet.</p>'
+        : '<p>Connection research has checked ' + importedPlaylist.researchedCount + ' of ' + songs.length + ' songs and has not yet surfaced a source that clearly connects two tracks in this playlist. Unconnected songs stay visible without invented links.</p>'
+      : "";
+    const threadItems = storyEdges.map(function (edge) {
+      const left = songs[edge.leftIndex];
+      const right = songs[edge.rightIndex];
+      const evidence = edge.type === "source"
+        ? '<a href="' + escapeHtml(edge.source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(edge.source.title) + ' ↗</a>'
+        : '<details class="playlist-edge-evidence"><summary>Imported metadata</summary><p>Both tracks list the same ' + escapeHtml(edge.kind.replace("Shared ", "").toLowerCase()) + ': <b>' + escapeHtml(edge.value) + '</b>.</p></details>';
+      return '<li><b>' + escapeHtml(left.title) + '</b> connects to <b>' + escapeHtml(right.title) + '</b> through ' + escapeHtml(edge.kind.toLowerCase()) + '. ' + evidence + '</li>';
+    }).join("");
+    connectionStory = statusStory + (threadItems
+      ? '<div class="playlist-story-threads"><h4>Threads in this map</h4><ul>' + threadItems + '</ul></div>'
+      : "");
   }
   document.getElementById("playlist-story").innerHTML =
     '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">YOUR PLAYLIST STORY</span><h3>A wide-ranging collection with a clear center of gravity</h3><p>This export holds ' + songs.length + ' songs. ' + genreSentence + ' ' + rangeSentence + ' ' + repeatSentence + '</p>' + connectionStory + '<p>The map shows two kinds of continuity: sounds and eras that sit near one another, and artists you return to more than once. The breadth of the years and genre labels leaves room for both familiar favorites and newer discoveries.</p><p class="playlist-method-note">This story is generated from the export’s titles, artists, genre labels, and years, plus any sourced track links you choose to research. It does not infer your personality or claim undocumented influence links.</p></article>';
