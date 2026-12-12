@@ -96,11 +96,11 @@ async function handlePlaylistConnections(request, response) {
   const allowedSongs = rawSongs.slice(0, Math.min(MAX_SEARCHES_PER_REQUEST, remaining));
   const queries = allowedSongs.map(function (song) {
     const query = ['"' + song.title.trim() + '"', '"' + song.artist.trim() + '"',
-      "influenced inspired sample interpolation cover songwriter producer collaboration"].join(" ");
+      '"influenced by" "inspired by" influence'].join(" ");
     return {
       type: "playlist-song",
       songIndex: song.index,
-      label: "Documented song links: " + song.title.trim() + " — " + song.artist.trim(),
+      label: "Influence history: " + song.title.trim() + " — " + song.artist.trim(),
       query: query,
     };
   });
@@ -119,7 +119,7 @@ async function handlePlaylistConnections(request, response) {
     groups: groups,
     searchCount: queries.length,
     resultCount: resultCount,
-    note: "Search results are leads. A playlist edge is shown only when a result names both imported tracks and includes an explicit relationship cue.",
+    note: "Search results are influence leads. An edge is shown only when a result names both imported tracks and includes explicit influence or inspiration language.",
   });
 }
 
