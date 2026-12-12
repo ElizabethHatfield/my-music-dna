@@ -129,6 +129,12 @@ async function handleParallelInfluences(request, response) {
     sendJson(response, 400, { error: error.message === "Request is too large." ? error.message : "Request body must be valid JSON." });
     return;
   }
+  const rawSongs = payload && payload.songs;
+  if (!Array.isArray(rawSongs) || rawSongs.length < 1 || rawSongs.length > 100
+    || rawSongs.some(function (song) { return !song || typeof song.title !== "string" || typeof song.artist !== "string" || !song.title.trim() || !song.artist.trim() || song.title.length > 250 || song.artist.length > 250; })) {
+    sendJson(response, 400, { error: "Send one to one hundred playlist songs for saved Common Chord lookup." });
+    return;
+  }
   const rawArtists = payload && payload.artists;
   if (!Array.isArray(rawArtists) || rawArtists.length < 1 || rawArtists.length > 100
     || rawArtists.some(function (name) { return typeof name !== "string" || !name.trim() || name.length > 200; })) {
@@ -209,7 +215,40 @@ async function handleParallelInfluences(request, response) {
     try { return { label: task[0], query: "Playlist artist influence search", results: await task[2](task[1]) }; }
     catch (error) { return { label: task[0], query: "Playlist artist influence search", results: [], error: error.message || task[0] + " search failed." }; }
   }));
-  const groups = parallelGroups.concat(addedGroups);
+  let commonChordGroup = { label: "Common Chord · saved reviewed influence", query: "Read-only saved findings", results: [], error: "" };
+  const ccToken = process.env.COMMON_CHORD_SERVICE_TOKEN || "";
+  const ccBase = String(process.env.COMMON_CHORD_URL || "https://common-chord.onrender.com").replace(/\/+$/, "");
+  if (ccToken.length >= 32) {
+    try {
+      const ccResponse = await fetch(ccBase + "/api/integration/music-dna/influences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ccToken },
+        body: JSON.stringify({ songs: rawSongs.map(function (song) { return { title: song.title.trim(), artist: song.artist.trim() }; }) }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const ccData = await ccResponse.json().catch(function () { return {}; });
+      if (!ccResponse.ok) throw new Error(ccData.error || "Common Chord returned HTTP " + ccResponse.status + ".");
+      commonChordGroup.results = (ccData.edges || []).map(function (edge) {
+        const source = edge.source || {}, target = edge.target || {};
+        const url = edge.evidence_url || "";
+        if (!url || !/^https:\/\//i.test(url) || !source.artist || !target.artist) return null;
+        return {
+          title: "Common Chord reviewed influence · " + source.artist + " → " + target.artist,
+          url: url,
+          domain: (function () { try { return new URL(url).hostname; } catch { return ""; } })(),
+          description: "Common Chord's human-reviewed saved evidence records " + source.artist + " as influencing " + target.artist + ". " + (edge.musical_element || ""),
+          commonChord: true,
+          influencerArtist: source.artist,
+          subjectArtist: target.artist,
+        };
+      }).filter(Boolean);
+    } catch (error) {
+      commonChordGroup.error = error && error.message || "Common Chord saved findings unavailable.";
+    }
+  } else {
+    commonChordGroup.error = "Common Chord service connection is not configured.";
+  }
+  const groups = parallelGroups.concat(addedGroups, [commonChordGroup]);
   const failedSearchCount = groups.filter(function (group) { return Boolean(group.error); }).length;
   if (failedSearchCount === groups.length) {
     sendJson(response, 502, { error: groups[0].error || "All five Parallel Search requests failed." });
@@ -218,7 +257,7 @@ async function handleParallelInfluences(request, response) {
   sendJson(response, 200, {
     groups: groups,
     searchCount: angles.length + providerTasks.length,
-    providerCounts: { Parallel: angles.length, Exa: addedGroups[0].error ? 0 : 1, Tavily: addedGroups[1].error ? 0 : 1 },
+    providerCounts: { Parallel: angles.length, Exa: addedGroups[0].error ? 0 : 1, Tavily: addedGroups[1].error ? 0 : 1, CommonChord: commonChordGroup.error ? 0 : 1 },
     failedSearchCount: failedSearchCount,
     resultCount: groups.reduce(function (total, group) { return total + group.results.length; }, 0),
     braveSearchCount: 0,
