@@ -591,7 +591,7 @@ function renderPlaylistConnections() {
       const to = songs[toIndex];
       const marker = edge.directionKnown ? "→" : "↔";
       const directionLabel = edge.directionKnown ? "Artist influence" : "Direction unclear";
-      const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(from.title) + '</b><small>' + escapeHtml(from.artist) + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(marker + " " + directionLabel) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(to.title) + '</b><small>' + escapeHtml(to.artist) + '</small></span></div>';
+      const endpoints = '<div class="playlist-edge-endpoints"><span class="playlist-edge-node"><b>' + escapeHtml(from.title) + '</b><small>' + escapeHtml(from.artist) + (from.year ? " · " + escapeHtml(from.year) : "") + '</small></span><span class="playlist-edge-link"><i></i><b>' + escapeHtml(marker + " " + directionLabel) + '</b><i></i></span><span class="playlist-edge-node"><b>' + escapeHtml(to.title) + '</b><small>' + escapeHtml(to.artist) + (to.year ? " · " + escapeHtml(to.year) : "") + '</small></span></div>';
       const artistNote = edge.influencerArtist && edge.subjectArtist
         ? '<p class="playlist-edge-note"><b>' + escapeHtml(edge.influencerArtist) + '</b> is listed as influencing <b>' + escapeHtml(edge.subjectArtist) + '</b>. This is an artist-level connection; the songs shown represent those artists.</p>'
         : '<p class="playlist-edge-note">' + escapeHtml(edge.note || "") + '</p>';
@@ -599,16 +599,19 @@ function renderPlaylistConnections() {
         + (edge.source.wikidataURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.wikidataURL) + '" target="_blank" rel="noopener noreferrer">Wikidata claim ↗</a>' : "")
         + (edge.source.influencerMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.influencerMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">Influencing artist · MusicBrainz ↗</a>' : "")
         + (edge.source.subjectMusicBrainzURL ? '<a class="playlist-edge-source" href="' + escapeHtml(edge.source.subjectMusicBrainzURL) + '" target="_blank" rel="noopener noreferrer">Influenced artist · MusicBrainz ↗</a>' : "");
-      const evidence = artistNote + sourceLinks + '<small class="playlist-edge-domain">' + escapeHtml(edge.source.domain || "") + '</small>';
+      const evidenceDetail = edge.note && edge.influencerArtist
+        ? '<details class="playlist-edge-evidence"><summary>What the source says</summary><p>“' + escapeHtml(edge.note) + '”</p><small>Artist-level source lead; the displayed recordings represent those artists.</small></details>'
+        : "";
+      const evidence = artistNote + evidenceDetail + sourceLinks + '<small class="playlist-edge-domain">' + escapeHtml(edge.source.domain || "") + '</small>';
       return '<article class="playlist-connection-edge">' + endpoints + '<div class="playlist-edge-evidence-content">' + evidence + '</div></article>';
     }).join("");
-    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">ARTIST INFLUENCE LEAD ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
+    return '<section class="playlist-connection-component"><div class="playlist-connection-component-title"><span class="eyebrow small-eyebrow">ARTIST INFLUENCE LEAD ' + String(index + 1).padStart(2, "0") + '</span><b>' + indices.length + ' songs</b></div><div class="playlist-connection-nodes">' + indices.map(function (songIndex) { return '<span class="playlist-connection-node">' + escapeHtml(songs[songIndex].title) + '<small>' + escapeHtml(songs[songIndex].artist) + (songs[songIndex].year ? " · " + escapeHtml(songs[songIndex].year) : "") + '</small></span>'; }).join("") + '</div><div class="playlist-connection-edges">' + edgeHtml + '</div></section>';
   }).join("");
   const isolatedHtml = graph.isolated.length
-    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs without a sourced influence link</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + '</small></span>'; }).join("") + '</div></details>'
+    ? '<details class="playlist-unconnected"><summary>' + graph.isolated.length + ' songs without a sourced influence link</summary><div>' + graph.isolated.map(function (index) { return '<span>' + escapeHtml(songs[index].title) + ' <small>· ' + escapeHtml(songs[index].artist) + (songs[index].year ? " · " + escapeHtml(songs[index].year) : "") + '</small></span>'; }).join("") + '</div></details>'
     : '<p class="playlist-all-connected">Every imported song currently appears in a sourced influence link.</p>';
   const metadataEdges = importedPlaylist.metadataConnections.map(function (edge) {
-    return '<li><b>' + escapeHtml(songs[edge.leftIndex].title) + '</b> ↔ <b>' + escapeHtml(songs[edge.rightIndex].title) + '</b><small>' + escapeHtml(edge.kind) + ': ' + escapeHtml(edge.value) + ' · ' + escapeHtml(importedPlaylist.fileName) + '</small></li>';
+    return '<li><b>' + escapeHtml(songs[edge.leftIndex].title) + '</b> ↔ <b>' + escapeHtml(songs[edge.rightIndex].title) + '</b><small>' + escapeHtml(edge.kind) + ': ' + escapeHtml(edge.value) + ' · ' + escapeHtml(songs[edge.leftIndex].year || "year unavailable") + " ↔ " + escapeHtml(songs[edge.rightIndex].year || "year unavailable") + ' · ' + escapeHtml(importedPlaylist.fileName) + '</small></li>';
   }).join("");
   const metadataContext = metadataEdges
     ? '<details class="playlist-metadata-context"><summary>Shared metadata context · ' + importedPlaylist.metadataConnections.length + ' pairs (not influence evidence)</summary><ul>' + metadataEdges + '</ul></details>'
@@ -807,7 +810,7 @@ async function importAudioFeatureCsv(file) {
     const scaleControl = document.getElementById("playlist-energy-scale");
     const chosenScale = scaleControl ? scaleControl.value : "auto";
     const maximum = Math.max.apply(null, rows.map(function (entry) { return entry.energy; }));
-    const divisor = chosenScale === "auto" ? (maximum <= 1 ? 1 : 100) : Number(chosenScale);
+    const divisor = chosenScale === "auto" ? (maximum <= 1 ? 1 : maximum <= 10 ? 10 : 100) : Number(chosenScale);
     if (!Number.isFinite(divisor) || divisor <= 0 || maximum > divisor) {
       throw new Error("The energy values exceed the selected scale. Choose the matching scale and import again.");
     }
@@ -855,10 +858,10 @@ function renderPlaylistAudioMap() {
   const energyScale = importedPlaylist.audioFeatureScale || "auto";
   const options = [["auto", "Auto detect (0–1 or 0–100)"], ["1", "0–1"], ["10", "0–10"], ["100", "0–100"]]
     .map(function (entry) { return '<option value="' + entry[0] + '"' + (energyScale === entry[0] ? " selected" : "") + ">" + entry[1] + "</option>"; }).join("");
-  const toolbar = '<div class="audio-map-toolbar"><div><span class="eyebrow small-eyebrow">AUDIO FEATURES</span><h3>Tempo × energy</h3><p>Bubble size shows how often that artist appears. Color shows the export’s genre label.</p></div><div class="audio-map-actions"><label class="audio-scale-control">Energy scale<select id="playlist-energy-scale">' + options + '</select></label><button id="download-audio-template" class="secondary-button" type="button">Download CSV template</button><button id="import-audio-features" class="primary-button" type="button">Import BPM + energy CSV</button><input id="audio-feature-file-input" type="file" accept=".csv,text/csv" hidden></div></div>';
+  const toolbar = '<div class="audio-map-toolbar"><div><span class="eyebrow small-eyebrow">AUDIO FEATURES</span><h3>Tempo × energy</h3><p>Bubble area scales with how often that artist appears; dashed rings group repeat artists. Color shows the export’s genre label.</p></div><div class="audio-map-actions"><label class="audio-scale-control">Energy scale<select id="playlist-energy-scale">' + options + '</select></label><button id="download-audio-template" class="secondary-button" type="button">Download CSV template</button><button id="import-audio-features" class="primary-button" type="button">Import BPM + energy CSV</button><input id="audio-feature-file-input" type="file" accept=".csv,text/csv" hidden></div></div>';
   const status = features.length
-    ? '<p class="audio-map-status">Matched ' + features.length + ' of ' + songs.length + ' tracks · ' + (importedPlaylist.audioFeatureUnmatched || 0) + ' CSV rows unmatched · Energy normalized to 0–100 from ' + escapeHtml(importedPlaylist.audioFeatureSource || "CSV") + '.</p>'
-    : '<p class="audio-map-status">The Apple Music export has no BPM or energy values. Download the template, add measured values, and import it here. Matching happens locally; the CSV and audio stay in this browser.</p>';
+    ? '<p class="audio-map-status">Matched ' + features.length + ' of ' + songs.length + ' tracks · ' + (importedPlaylist.audioFeatureUnmatched || 0) + ' CSV rows unmatched · Energy normalized to 0–100 for display from ' + escapeHtml(importedPlaylist.audioFeatureSource || "CSV") + '.</p>'
+    : '<p class="audio-map-status">The Apple Music export has no BPM or energy values. Download the template, add measured values from one consistent source, and import it here. Matching happens locally; the CSV and audio stay in this browser.</p>';
   const width = 900, height = 500, left = 74, right = 30, top = 24, bottom = 66;
   const innerWidth = width - left - right, innerHeight = height - top - bottom;
   const bpmValues = features.map(function (feature) { return feature.bpm; });
@@ -866,6 +869,24 @@ function renderPlaylistAudioMap() {
   const maxBpm = bpmValues.length ? Math.max(220, Math.ceil(Math.max.apply(null, bpmValues) / 10) * 10) : 220;
   const x = function (bpm) { return left + (bpm - minBpm) / (maxBpm - minBpm) * innerWidth; };
   const y = function (energy) { return top + (100 - energy) / 100 * innerHeight; };
+  const featureGroupsByArtist = new Map();
+  features.forEach(function (feature) {
+    const song = songs[feature.songIndex];
+    if (!song) return;
+    const key = normalized(song.artist);
+    const group = featureGroupsByArtist.get(key) || { artist: song.artist, points: [] };
+    group.points.push({ x: x(feature.bpm), y: y(feature.energy) });
+    featureGroupsByArtist.set(key, group);
+  });
+  const artistOrbits = Array.from(featureGroupsByArtist.values()).filter(function (group) {
+    return group.points.length > 1;
+  }).map(function (group) {
+    const centerX = group.points.reduce(function (sum, point) { return sum + point.x; }, 0) / group.points.length;
+    const centerY = group.points.reduce(function (sum, point) { return sum + point.y; }, 0) / group.points.length;
+    const radiusX = Math.min(88, Math.max(15, Math.max.apply(null, group.points.map(function (point) { return Math.abs(point.x - centerX); })) + 13));
+    const radiusY = Math.min(62, Math.max(15, Math.max.apply(null, group.points.map(function (point) { return Math.abs(point.y - centerY); })) + 13));
+    return '<g aria-hidden="true"><ellipse class="audio-artist-orbit" cx="' + centerX + '" cy="' + centerY + '" rx="' + radiusX + '" ry="' + radiusY + '"><title>' + escapeHtml(group.artist + " · " + group.points.length + " measured tracks") + '</title></ellipse><text class="audio-artist-label" x="' + centerX + '" y="' + (centerY - radiusY - 4) + '" text-anchor="middle">' + escapeHtml(group.artist.length > 22 ? group.artist.slice(0, 19) + "…" : group.artist) + '</text></g>';
+  }).join("");
   const yTicks = [0, 25, 50, 75, 100].map(function (value) {
     const cy = y(value);
     return '<g><line class="audio-grid-line" x1="' + left + '" y1="' + cy + '" x2="' + (width - right) + '" y2="' + cy + '"></line><text class="audio-tick" x="' + (left - 12) + '" y="' + (cy + 4) + '" text-anchor="end">' + value + '</text></g>';
@@ -885,11 +906,11 @@ function renderPlaylistAudioMap() {
     const label = song.title + " — " + song.artist + " · " + Math.round(feature.bpm) + " BPM · energy " + Math.round(feature.energy) + "/100 · " + genre;
     return '<g class="audio-bubble" tabindex="0" role="img" aria-label="' + escapeHtml(label) + '"><circle cx="' + x(feature.bpm) + '" cy="' + y(feature.energy) + '" r="' + radius + '" fill="' + colors.get(genre) + '"><title>' + escapeHtml(label) + '</title></circle></g>';
   }).join("");
-  const svg = '<div class="audio-chart-wrap"><svg class="audio-chart-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Playlist songs by tempo and energy">' + yTicks + xTicks.join("") + '<line class="audio-axis" x1="' + left + '" y1="' + top + '" x2="' + left + '" y2="' + (height - bottom) + '"></line><line class="audio-axis" x1="' + left + '" y1="' + (height - bottom) + '" x2="' + (width - right) + '" y2="' + (height - bottom) + '"></line>' + bubbles + '<text class="audio-axis-label" x="' + (left + innerWidth / 2) + '" y="' + (height - 14) + '" text-anchor="middle">Tempo · beats per minute</text><text class="audio-axis-label" transform="rotate(-90 18 ' + (top + innerHeight / 2) + ')" x="18" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Energy · 0–100</text>' + (!features.length ? '<text class="audio-empty-label" x="' + (left + innerWidth / 2) + '" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Add measured audio features to place the songs</text>' : "") + '</svg></div>';
+  const svg = '<div class="audio-chart-wrap"><svg class="audio-chart-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Playlist songs by tempo and energy">' + yTicks + xTicks.join("") + artistOrbits + '<line class="audio-axis" x1="' + left + '" y1="' + top + '" x2="' + left + '" y2="' + (height - bottom) + '"></line><line class="audio-axis" x1="' + left + '" y1="' + (height - bottom) + '" x2="' + (width - right) + '" y2="' + (height - bottom) + '"></line>' + bubbles + '<text class="audio-axis-label" x="' + (left + innerWidth / 2) + '" y="' + (height - 14) + '" text-anchor="middle">Tempo · beats per minute</text><text class="audio-axis-label" transform="rotate(-90 18 ' + (top + innerHeight / 2) + ')" x="18" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Energy · 0–100</text>' + (!features.length ? '<text class="audio-empty-label" x="' + (left + innerWidth / 2) + '" y="' + (top + innerHeight / 2) + '" text-anchor="middle">Add measured audio features to place the songs</text>' : "") + '</svg></div>';
   const legend = '<div class="audio-map-legend">' + genres.map(function (genre) {
     const count = songs.filter(function (song) { return (song.genre || "Unlabeled") === genre; }).length;
     return '<span><i style="background:' + colors.get(genre) + '"></i>' + escapeHtml(genre) + ' · ' + count + '</span>';
-  }).join("") + '</div><p class="audio-size-note">Bubble area represents tracks by each artist in this playlist. Hover or focus a bubble for song, artist, BPM, energy, and genre.</p>';
+  }).join("") + '</div><p class="audio-size-note">Bubble area represents the artist’s track count; dashed rings outline repeat-artist groups. Hover or focus a bubble for its song, artist, BPM, imported energy score, and genre. Energy is normalized for display; different providers may define it differently.</p>';
   panel.innerHTML = toolbar + status + svg + legend;
 }
 
@@ -934,6 +955,33 @@ function renderPlaylistMap() {
   const audioLine = sourceFeatures.length
     ? '<p>On the measured tracks, our average pace is ' + Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.bpm; }, 0) / sourceFeatures.length) + ' BPM, with imported energy averaging ' + Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.energy; }, 0) / sourceFeatures.length) + '/100. We even gave the vibe a spreadsheet.</p>'
     : '<p>Tempo and energy can join this story once measured values are added. The Apple Music export did not include them, so we are saving the fake precision for someone else.</p>';
+  const averageBpm = sourceFeatures.length
+    ? Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.bpm; }, 0) / sourceFeatures.length)
+    : null;
+  const averageEnergy = sourceFeatures.length
+    ? Math.round(sourceFeatures.reduce(function (sum, feature) { return sum + feature.energy; }, 0) / sourceFeatures.length)
+    : null;
+  const genreSummary = stats.genres.slice(0, 3).map(function (entry) {
+    return entry[0] + " (" + entry[1] + ")";
+  }).join(", ") || "an impressively mysterious genre mix";
+  const topGenreCount = stats.genres.length ? stats.genres[0][1] : 0;
+  const genreDetours = Math.max(0, songs.length - topGenreCount);
+  const tasteHeadline = sourceFeatures.length
+    ? averageEnergy >= 65
+      ? "A high-energy crew with one volume setting: emotionally committed."
+      : averageEnergy <= 38
+        ? "A low-key crew that prefers its drama with excellent pacing."
+        : "A balanced crew, allegedly capable of both a pulse and a pause."
+    : "A " + leadDecade + " heart, a " + leadGenre.toLowerCase() + " backbone, and the genre loyalty of a cat near an open door.";
+  const tasteRead = sourceFeatures.length
+    ? averageBpm >= 120
+      ? "The pace says we like to keep things moving; sitting still was apparently an optional feature."
+      : averageBpm <= 85
+        ? "The pace says we know how to take our time; urgency can wait outside."
+        : "The pace lands in the middle, which is suspiciously reasonable for a playlist."
+    : genreDetours
+      ? "We put " + topGenreCount + " tracks in the biggest genre, then wandered off for " + genreDetours + " side quests. Focus is clearly a subscription tier."
+      : "We committed to one main genre with the confidence of people who have never once opened the shuffle button.";
   let connectionStory = "";
   if (importedPlaylist && importedPlaylist.researchComplete) {
     const storySeen = new Set();
@@ -964,10 +1012,10 @@ function renderPlaylistMap() {
     ? "Our biggest decade is " + stats.decades[0][0] + "s (" + stats.decades[0][1] + " tracks); the 2010s and 2020s contribute " + recent + " more."
     : "The export has no release-year data, so the time machine is temporarily parked.";
   document.getElementById("playlist-story").innerHTML =
-    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">OUR SHARED PLAYLIST STORY</span><h3>We have a ' + escapeHtml(leadDecade) + ' heart, a ' + escapeHtml(leadGenre.toLowerCase()) + ' backbone, and the playlist discipline of a cat near an open door.</h3>'
-    + '<p>Rock leads with ' + (stats.genres.find(function (entry) { return entry[0] === "Rock"; }) || ["Rock", 0])[1] + ' tracks; Pop and Alternative add ' + (stats.genres.find(function (entry) { return entry[0] === "Pop"; }) || ["Pop", 0])[1] + ' and ' + (stats.genres.find(function (entry) { return entry[0] === "Alternative"; }) || ["Alternative", 0])[1] + '. We fit ' + songs.length + ' songs across ' + artistCount + ' artists, so apparently “just one more favorite” is a lifestyle. ' + escapeHtml(decadeStory) + '</p>'
-    + '<p>' + escapeHtml(repeatLine) + ' We call that range; the repeat button has other thoughts. The jazz, reggae, dance, New Age, and soundtrack detours are our tasteful little side quests.</p>'
-    + '<p>Our collective vibe: warmly nostalgic, guitar-friendly, and constitutionally incapable of staying in one lane. We revisit a familiar chorus, then take a hard left into something new without filing a route plan.</p>'
+    '<article class="playlist-story-card"><span class="eyebrow small-eyebrow">OUR SHARED PLAYLIST STORY</span><h3>' + escapeHtml(tasteHeadline) + '</h3>'
+    + '<p>Our leading genres are ' + escapeHtml(genreSummary) + '. We fit ' + songs.length + ' songs across ' + artistCount + ' artists, so apparently “just one more favorite” is a lifestyle. ' + escapeHtml(decadeStory) + '</p>'
+    + '<p>' + escapeHtml(repeatLine) + ' We call that range; the repeat button has other thoughts. ' + escapeHtml(tasteRead) + '</p>'
+    
     + audioLine + connectionStory
     + '<p class="playlist-method-note">A playful read of our combined musical taste, generated from playlist metadata and optional measured audio features. No one gets psychoanalyzed; the playlist has enough drama already.</p></article>';
 
