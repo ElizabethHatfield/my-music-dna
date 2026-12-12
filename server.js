@@ -210,11 +210,6 @@ async function handleParallelInfluences(request, response) {
     catch (error) { return { label: task[0], query: "Playlist artist influence search", results: [], error: error.message || task[0] + " search failed." }; }
   }));
   const groups = parallelGroups.concat(addedGroups);
-
-    return item.status === "fulfilled"
-      ? item.value
-      : { label: angles[index].label, query: angles[index].search_queries.join(" · "), results: [], error: item.reason && item.reason.message || "Parallel Search failed." };
-  });
   const failedSearchCount = groups.filter(function (group) { return Boolean(group.error); }).length;
   if (failedSearchCount === groups.length) {
     sendJson(response, 502, { error: groups[0].error || "All five Parallel Search requests failed." });
