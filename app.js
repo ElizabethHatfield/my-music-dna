@@ -434,6 +434,18 @@ function sharedMetadataConnections(songs) {
   return edges;
 }
 
+function playlistResearchOrder(songs, edges) {
+  const scores = songs.map(function () { return 0; });
+  edges.forEach(function (edge) {
+    const weight = edge.kind === "Shared artist" ? 3 : edge.kind === "Shared composer" ? 2 : 1;
+    scores[edge.leftIndex] += weight;
+    scores[edge.rightIndex] += weight;
+  });
+  return songs.map(function (_, index) { return index; }).sort(function (left, right) {
+    return scores[right] - scores[left] || left - right;
+  });
+}
+
 function playlistRelationshipKind(text) {
   const value = String(text || "").toLowerCase();
   if (/interpolat/.test(value)) return "Interpolation";
@@ -731,7 +743,7 @@ async function importPlaylistFile(file) {
       sourcedConnections: [],
       researchedCount: 0,
       researchOffset: 0,
-      researchOrder: parsed.songs.map(function (_, index) { return index; }),
+      researchOrder: playlistResearchOrder(parsed.songs, sharedMetadataConnections(parsed.songs)),
       isResearching: false,
     };
     playlistSelected.clear();
