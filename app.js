@@ -576,12 +576,12 @@ function renderPlaylistConnections() {
   const parallelCount = importedPlaylist.parallelSearchCount || 0;
   const failureCount = importedPlaylist.failedSearchCount || 0;
   document.getElementById("playlist-connection-status").textContent = importedPlaylist.isResearching
-    ? "Searching " + artistCount + " playlist artists with Exa, Tavily and five capped Parallel Fast requests. Free sources and Brave are not used."
+    ? "Checking Common Chord saved influence findings, then searching " + artistCount + " artists with Exa, Tavily and five capped Parallel Fast requests. No new Common Chord research, free-source lookup or Brave search is started."
     : importedPlaylist.lastSearchError
       ? importedPlaylist.lastSearchError
       : importedPlaylist.researchComplete
-        ? "Exa, Tavily, Parallel (" + parallelCount + " requests) · " + influenceCount + " influence source leads · " + failureCount + " failed · 0 Brave searches."
-        : "Search " + artistCount + " unique artists across " + songs.length + " songs with Exa, Tavily and five capped Parallel Fast requests. Provider usage may incur charges. No free-source or Brave searches.";
+        ? "Common Chord saved findings · Exa · Tavily · Parallel (" + parallelCount + " requests) · " + influenceCount + " influence links · " + failureCount + " failed · 0 Brave searches."
+        : "Search Common Chord saved findings and " + artistCount + " unique artists across " + songs.length + " songs with Exa, Tavily and five capped Parallel Fast requests. Common Chord lookup is read-only; provider searches may incur charges. No free-source or Brave searches.";
   const componentHtml = graph.components.map(function (component, index) {
     const indices = Array.from(component.indices).sort(function (a, b) { return a - b; });
     const edgeHtml = component.edges.map(function (edge) {
@@ -642,19 +642,25 @@ function playlistParallelConnections(data, songs) {
           });
           if (!supportingText) continue;
           const key = [normalized(a.name), normalized(b.name)].sort().join("|");
-          const directness = /primary influence|key influence|strong influence|influenced by|inspired by/i.test(supportingText) ? 2 : 1;
+          const directness = source.commonChord ? 3 : (/primary influence|key influence|strong influence|influenced by|inspired by/i.test(supportingText) ? 2 : 1);
           const existing = edgesByPair.get(key);
           if (existing && existing.directness >= directness) continue;
+          const ccFrom = source.commonChord && source.influencerArtist
+            ? artists.find(function (artist) { return normalized(artist.name) === normalized(source.influencerArtist); }) : null;
+          const ccTo = source.commonChord && source.subjectArtist
+            ? artists.find(function (artist) { return normalized(artist.name) === normalized(source.subjectArtist); }) : null;
           edgesByPair.set(key, {
             leftIndex: a.index,
             rightIndex: b.index,
-            fromIndex: a.index,
-            toIndex: b.index,
-            directionKnown: false,
-            kind: "Parallel influence lead",
+            fromIndex: ccFrom ? ccFrom.index : a.index,
+            toIndex: ccTo ? ccTo.index : b.index,
+            directionKnown: Boolean(ccFrom && ccTo),
+            influencerArtist: ccFrom && ccFrom.name,
+            subjectArtist: ccTo && ccTo.name,
+            kind: source.commonChord ? "Common Chord reviewed influence" : "Influence source lead",
             note: supportingText,
             directness: directness,
-            source: { title: source.title || source.domain || "Parallel Search result", url: source.url, domain: source.domain || "" },
+            source: { title: source.title || source.domain || "Search result", url: source.url, domain: source.domain || "", commonChord: Boolean(source.commonChord) },
           });
         }
       }
