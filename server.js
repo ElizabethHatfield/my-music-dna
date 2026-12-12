@@ -185,7 +185,32 @@ async function handleParallelInfluences(request, response) {
     }).filter(function (item) { return item.url; }) : [];
     return { label: angle.label, query: angle.search_queries.join(" · "), results: results };
   }));
-  const groups = settled.map(function (item, index) {
+  const parallelGroups = settled.map(function (item, index) {
+    return item.status === "fulfilled"
+      ? item.value
+      : { label: "Parallel · " + angles[index].label, query: angles[index].search_queries.join(" · "), results: [], error: item.reason && item.reason.message || "Parallel Search failed." };
+  });
+  const providerTasks = [
+    ["Exa", process.env.EXA_API_KEY, async function (key) {
+      const r = await fetch("https://api.exa.ai/search", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key }, body: JSON.stringify({ query: "Documented musical influence or inspiration relationships among these artists. Name both artists and the explicit relationship; exclude similarity, collaboration, covers, and shared credits. " + roster, type: "auto", numResults: 10, contents: { highlights: true } }), signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error("Exa HTTP " + r.status);
+      const d = await r.json();
+      return (d.results || []).map(x => ({ title: x.title || x.url, url: x.url, domain: (new URL(x.url)).hostname, description: Array.isArray(x.highlights) ? x.highlights.join("\n") : "" }));
+    }],
+    ["Tavily", process.env.TAVILY_API_KEY, async function (key) {
+      const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key }, body: JSON.stringify({ query: "Documented musical influence or inspiration relationships among these artists. Name both artists and the explicit relationship; exclude similarity, collaboration, covers, and shared credits. " + roster, search_depth: "basic", max_results: 10, include_answer: false, include_raw_content: false }), signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error("Tavily HTTP " + r.status);
+      const d = await r.json();
+      return (d.results || []).map(x => ({ title: x.title || x.url, url: x.url, domain: x.domain || "", description: x.content || "" }));
+    }],
+  ];
+  const addedGroups = await Promise.all(providerTasks.map(async function (task) {
+    if (!task[1]) return { label: task[0], query: "Key missing", results: [], error: task[0] + " API key is missing." };
+    try { return { label: task[0], query: "Playlist artist influence search", results: await task[2](task[1]) }; }
+    catch (error) { return { label: task[0], query: "Playlist artist influence search", results: [], error: error.message || task[0] + " search failed." }; }
+  }));
+  const groups = parallelGroups.concat(addedGroups);
+
     return item.status === "fulfilled"
       ? item.value
       : { label: angles[index].label, query: angles[index].search_queries.join(" · "), results: [], error: item.reason && item.reason.message || "Parallel Search failed." };
@@ -197,7 +222,7 @@ async function handleParallelInfluences(request, response) {
   }
   sendJson(response, 200, {
     groups: groups,
-    searchCount: angles.length,
+    searchCount: angles.length + providerTasks.length,\n    providerCounts: { Parallel: angles.length, Exa: addedGroups[0].error ? 0 : 1, Tavily: addedGroups[1].error ? 0 : 1 },
     failedSearchCount: failedSearchCount,
     resultCount: groups.reduce(function (total, group) { return total + group.results.length; }, 0),
     braveSearchCount: 0,
